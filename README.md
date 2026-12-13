@@ -201,6 +201,7 @@ En el editor SQL de Supabase, ejecutar en orden:
 
 1. `api/schema.sql`
 2. `api/create_functions.sql`
+3. `api/migraciones/002_seguridad_rls.sql`, que activa RLS y deja la base accesible solo con la clave secreta
 
 En una base cargada antes de la corrección de valores ausentes, ejecutar además `api/migraciones/001_valores_ausentes.sql`. Es idempotente.
 
@@ -251,7 +252,7 @@ Variables de entorno de la API (`api/.env` en local, panel de Render en producci
 | Variable | Obligatoria | Descripción |
 |----------|-------------|-------------|
 | `SUPABASE_URL` | Sí | URL del proyecto de Supabase |
-| `SUPABASE_KEY` | Sí | Clave de acceso a Supabase |
+| `SUPABASE_KEY` | Sí | Clave secreta de Supabase (`service_role` o `sb_secret_…`). La API no arranca con la clave pública |
 | `ADMIN_USER` | Para administración | Usuario administrador |
 | `ADMIN_PASSWORD_HASH` | Para administración | Hash PBKDF2-SHA256 de la contraseña; se genera con `crear_admin.py` |
 | `AUTH_SECRET` | Para administración | Clave aleatoria de al menos 32 caracteres para firmar las sesiones |
@@ -265,6 +266,8 @@ La URL de la API que usa el frontend se define en `config.js`: `http://localhost
 ## Despliegue
 
 **API (Render).** `render.yaml` define el servicio web. Las variables `SUPABASE_URL`, `SUPABASE_KEY`, `ADMIN_USER` y `ADMIN_PASSWORD_HASH` se ingresan manualmente en el panel. `AUTH_SECRET` lo genera Render.
+
+**Seguridad de la base.** El navegador nunca se conecta a Supabase: todas las consultas pasan por la API, que usa la clave secreta. `002_seguridad_rls.sql` activa RLS sin políticas y quita los permisos de las claves públicas, de modo que la clave `anon` no puede leer ni escribir nada aunque alguien la consiga. La clave secreta solo debe estar en Render y en `api/.env`, nunca en el frontend.
 
 **Frontend (Netlify).** `netlify.toml` indica a Netlify que ejecute `npm ci && npm run build` y publique la carpeta `dist/`, con caché larga para los archivos con huella y sin caché para `index.html`. Esto aplica cuando el sitio está conectado al repositorio de GitHub. Si se publica arrastrando una carpeta, hay que ejecutar `npm run build` y subir `dist/`, no la raíz del repositorio. Si el dominio cambia, hay que agregarlo a la lista de orígenes de `api/main.py` o a `FRONTEND_ORIGINS`.
 
