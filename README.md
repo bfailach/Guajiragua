@@ -49,7 +49,7 @@ La bodega de datos sigue la metodología de modelado dimensional de Kimball.
 | Frontend | React 18, Leaflet, SheetJS; compilado con esbuild para producción | raíz del repositorio (`build.mjs` genera `dist/`) |
 | ETL de referencia | Python, pandas | `etl/etl_guajira.py` |
 
-Mientras se descargan los archivos, la página muestra un esqueleto con su estructura. La app aparece de inmediato con la copia de datos incluida (`real-data.js`) y no espera al servidor, que en el plan gratuito de Render puede tardar hasta 35 segundos en despertar. En segundo plano consulta `GET /api/health` y descarga las mediciones paginadas desde `GET /api/puntos`; si llegan y son distintas de la copia, actualiza los datos. El pie de página indica el origen (`SUPABASE · LIVE` u `OFFLINE · DATOS ESTÁTICOS`).
+Mientras se descargan los archivos, la página muestra un esqueleto con su estructura. La app aparece de inmediato con la copia de datos incluida (`real-data.js`) y no espera al servidor, que en el plan gratuito de Render puede tardar hasta 35 segundos en despertar. En segundo plano consulta `GET /api/health` y descarga las mediciones paginadas desde `GET /api/puntos`; si llegan y son distintas de la copia, actualiza los datos. El pie de página indica el origen (`DATOS EN VIVO` o `COPIA DE LOS DATOS INCLUIDA EN LA APP`).
 
 **Compilación.** En producción el JSX llega ya compilado y minificado, con React en versión de producción, y SheetJS se descarga solo al generar un XLSX. La descarga inicial pasa de unos 1.300 KB a unos 140 KB comprimidos, y en un celular lento la app queda usable en menos de un segundo, frente a unos cinco antes.
 
@@ -65,7 +65,7 @@ Cada sección tiene su propia dirección, así que el botón Atrás, recargar y 
 
 ## Página de inicio
 
-Es la página que se abre al entrar, y se vuelve a ella tocando el nombre GUAJIRAGUA en la barra superior. Está dirigida a los habitantes de La Guajira y usa el mismo diseño que el resto de la aplicación:
+Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el nombre GUAJIRAGUA de la barra superior. Está dirigida a los habitantes de La Guajira y usa el mismo diseño que el resto de la aplicación:
 
 - **Consulta por municipio.** Un resumen en una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber") y la distribución por estado. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
 - **Fuentes cerca de ti.** Con la ubicación del teléfono, lista las fuentes más cercanas y su estado. El detalle de cada una explica en lenguaje sencillo por qué tiene ese estado, qué hacer con el agua y los valores medidos. La ubicación se usa solo en el navegador y no se envía a ningún servidor.
@@ -136,9 +136,11 @@ Hay una alerta por cada fuente cuya medición más reciente queda en `Crítico` 
 | `COND > 2.500` | Conductividad > 2.500 µS/cm | Advertencia |
 | `pH < 6,5` / `pH > 8,5` | pH fuera de 6,5–8,5 | Advertencia |
 
-La fecha de cada alerta es la de la medición. No hay detección en tiempo real: las alertas se recalculan cada vez que se cargan los datos.
+La fecha de cada alerta es la de la medición. No hay detección en tiempo real: las alertas se recalculan cada vez que se cargan los datos, y una fuente sale de la lista cuando una medición nueva queda dentro de lo normal. La página de alertas las agrupa por municipio.
 
-Indicadores principales:
+**Totales coherentes entre secciones.** Inicio, Alertas e Información fisicoquímica cuentan por defecto la medición más reciente de cada fuente (1.701 fuentes). En Información fisicoquímica el filtro **Época** permite ver en cambio las mediciones de la época seca, de la época de lluvias o todas, y la línea "Mostrando" indica siempre qué se está contando.
+
+Indicadores usados en los reportes (la interfaz muestra en su lugar los valores de cada época lado a lado):
 
 | Indicador | Definición |
 |-----------|------------|
@@ -157,6 +159,7 @@ Indicadores principales:
 ├── mock-data.jsx            Catálogos, agregaciones e indicadores en el cliente
 ├── components.jsx           Componentes compartidos de la interfaz
 ├── map-guajira.jsx          Mapa por municipio (Leaflet)
+├── guajira-municipios.geojson  Contornos de los municipios de La Guajira para el mapa
 ├── page-inicio.jsx          Página: inicio, información para los habitantes
 ├── page-fisicoquimica.jsx   Página: información fisicoquímica
 ├── page-tendencias.jsx      Página: análisis de tendencias
@@ -309,10 +312,11 @@ def crear_medicion(...):
 
 ## Limitaciones conocidas
 
-- **Series mensuales estimadas.** Los datos cubren dos campañas: febrero de 2026 (época seca) y octubre de 2025 (época húmeda). La serie de 12 meses del análisis de tendencias completa los meses intermedios con factores estacionales. La gráfica marca con puntos llenos los dos meses medidos y dibuja punteada la parte estimada; las cifras y los indicadores de esa página se calculan solo con los meses medidos.
+- **Series mensuales estimadas.** Los datos cubren dos campañas: febrero de 2026 (época seca) y octubre de 2025 (época húmeda). La gráfica de tendencias muestra por defecto solo esos dos meses; la opción "Mostrar estimación mensual" completa los meses intermedios con factores estacionales y los dibuja punteados. Las cifras de esa página se calculan solo con los meses medidos.
+- **Épocas no comparables del todo.** Las dos campañas no midieron las mismas fuentes (1.543 mediciones en época seca y 192 en lluvias), por lo que la comparación entre épocas es orientativa. La página lo indica.
+- **Contornos del mapa.** Los límites de los municipios van incluidos en `guajira-municipios.geojson` (extraídos de [TakaraDasein/JSON-Colombia](https://github.com/TakaraDasein/JSON-Colombia), basado en DANE 2018). Si ese archivo falta, el mapa intenta descargar el de todo el país y, si tampoco lo logra, muestra círculos por municipio.
 - **Puntos registrados.** Se pueden crear desde Administración, pero no editar ni desactivar desde la interfaz; eso se hace por ahora en el editor de tablas de Supabase.
 - **Reportes.** El generador produce y descarga reportes en PDF, CSV y XLSX en el momento. No hay programación, envío por correo ni historial guardado en el servidor: la lista de reportes generados se limita a la sesión actual.
-- **Alertas reconocidas.** El reconocimiento de alertas se pierde al recargar la página.
 - **Salinidades inconsistentes.** En cuatro mediciones (GJ-00165, GJ-00200, GJ-01612, GJ-01717) la salinidad es entre 2 y 10 veces mayor que la correspondiente a su conductividad. En GJ-00165 los sólidos disueltos sí corresponden a la conductividad; en las otras tres también son anómalos. Probablemente son errores de registro. Se conservan tal como están en la fuente y las cuatro quedan clasificadas como `Crítico` por salinidad > 4,0 mS/cm.
 
 ## Capturas

@@ -69,10 +69,13 @@ function fmtMiles(v) {
 
 // ── Helpers de agregación ────────────────────────────────────────────────────
 // Promedio de los valores presentes; los ausentes (null) no cuentan.
+// Sin ningún valor devuelve null (se muestra "—"), nunca 0: un pH de 0 no existe.
 function avg(arr, key) {
   const vals = arr.filter(p => p[key] != null && p[key] > 0);
-  return vals.length ? vals.reduce((a, b) => a + b[key], 0) / vals.length : 0;
+  return vals.length ? vals.reduce((a, b) => a + b[key], 0) / vals.length : null;
 }
+// Redondeo que conserva el null de un promedio sin datos
+function red(v, d) { return v == null ? null : +v.toFixed(d); }
 
 function distByEstado(pts) {
   return {
@@ -93,13 +96,13 @@ const criticos = ALL_POINTS.filter(p => p.estado === 'Crítico').length;
 const aptos    = ALL_POINTS.filter(p => p.estado === 'Apta').length;
 
 // IPH = 100 · (aptos/total) ajustado por pH promedio ≥ 6.5
-const phProm = +avg(ALL_POINTS, 'ph').toFixed(2);
+const phProm = red(avg(ALL_POINTS, 'ph'), 2) ?? 7;
 const kPH    = Math.min(1, Math.max(0, (phProm - 5.8) / (8.5 - 5.8)));
 const iph    = +(100 * (aptos / Math.max(ALL_POINTS.length, 1)) * kPH).toFixed(1);
 
 // IDA = salinidad promedio * factor de conductividad escalado 0-100
-const salProm  = avg(ALL_POINTS, 'sal');
-const condProm = avg(ALL_POINTS, 'cond');
+const salProm  = avg(ALL_POINTS, 'sal') || 0;
+const condProm = avg(ALL_POINTS, 'cond') || 0;
 const ida      = +(Math.min(100, (salProm / 3.5) * 50 + (condProm / 5000) * 50)).toFixed(1);
 
 const KPIS = {
@@ -124,13 +127,15 @@ const MUNI_AGG = MUNICIPIOS.map(m => {
     capt:    pts.length,
     n:       pts.length,
     activos: pts.filter(p => p.activo).length,
-    ph:      +avg(pts,  'ph').toFixed(2),
-    phSeca:  +avg(seca, 'ph').toFixed(2),
-    phHum:   +avg(hum,  'ph').toFixed(2),
-    cond:    Math.round(avg(pts, 'cond')),
-    sal:     +avg(pts, 'sal').toFixed(2),
-    temp:    +avg(pts, 'temp').toFixed(1),
-    std:     Math.round(avg(pts, 'std')),
+    ph:      red(avg(pts,  'ph'), 2),
+    phSeca:  red(avg(seca, 'ph'), 2),
+    phHum:   red(avg(hum,  'ph'), 2),
+    cond:    red(avg(pts, 'cond'), 0),
+    sal:     red(avg(pts, 'sal'), 2),
+    temp:    red(avg(pts, 'temp'), 1),
+    std:     red(avg(pts, 'std'), 0),
+    nSeca:   seca.length,
+    nHum:    hum.length,
     criticos: pts.filter(p => p.estado === 'Crítico').length,
     apta:    pts.filter(p => p.estado === 'Apta').length,
   };
@@ -158,8 +163,8 @@ const MONTH_SHAPE = {
 };
 
 function buildSeries(pts, key) {
-  const secaVal  = +avg(pts.filter(p => p.temporada === 'Seca'),   key).toFixed(2);
-  const humVal   = +avg(pts.filter(p => p.temporada === 'Húmeda'), key).toFixed(2);
+  const secaVal  = red(avg(pts.filter(p => p.temporada === 'Seca'),   key), 2);
+  const humVal   = red(avg(pts.filter(p => p.temporada === 'Húmeda'), key), 2);
   const secaMths = [0,1,2,3,4,10,11];
   const humMths  = [5,6,7,8,9];
   const sh = MONTH_SHAPE[key] || { seca:[1,1,1,1,1,1,1], hum:[1,1,1,1,1] };
@@ -239,13 +244,11 @@ const ALERTS = ULTIMA_POR_FUENTE
   })
   .sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'crit' ? -1 : 1) || (b.cond || 0) - (a.cond || 0) || a.point.localeCompare(b.point));
 
+// Fuentes de los datos. Solo se nombran las entidades que produjeron las
+// mediciones, para no sugerir que otras respaldan la aplicación.
 const ACTORS = [
-  { code:'GOB', name:'Gobernación de La Guajira', role:'Política pública' },
-  { code:'CGJ', name:'Corpoguajira',              role:'Autoridad ambiental' },
-  { code:'MMA', name:'Ministerio de Ambiente',    role:'Normatividad nacional' },
-  { code:'IDM', name:'IDEAM',                     role:'Datos meteo/hídricos' },
-  { code:'SGC', name:'Servicio Geológico',        role:'Hidrogeología técnica' },
-  { code:'DEF', name:'Defensoría del Pueblo',     role:'Derecho al agua' },
+  { code:'SGC', name:'Servicio Geológico Colombiano', role:'Mediciones hidrogeológicas' },
+  { code:'CGJ', name:'Corpoguajira',                  role:'Autoridad ambiental' },
 ];
 
   window.GJ = {

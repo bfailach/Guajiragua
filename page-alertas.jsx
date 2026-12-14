@@ -1,83 +1,154 @@
-// Página de Alertas — fuentes que incumplen la regla de calidad, con filtros
+// Página de Alertas — fuentes que incumplen la regla de calidad, por municipio
+//
+// Las alertas se calculan a partir de la medición más reciente de cada fuente
+// (mock-data.jsx). No se "reconocen" a mano: una fuente sale de la lista cuando
+// una medición nueva queda dentro de lo normal. Antes había un botón Reconocer
+// visible para cualquier visitante, que solo ocultaba la fila en ese navegador.
+
+const AL_POR_GRUPO = 20;
+
+function AlertaGrupo({ g, abierto, onToggle }) {
+  const [limite, setLimite] = useState(AL_POR_GRUPO);
+  const peor = g.alertas[0];
+  return (
+    <div className="al-grupo">
+      <button className="al-grupo-head" aria-expanded={abierto} onClick={onToggle}>
+        <span className="al-grupo-nombre">
+          <span aria-hidden="true" className="al-caret">{abierto ? '▾' : '▸'}</span>
+          {g.muni}
+        </span>
+        <span className="al-grupo-cuentas">
+          {g.crit > 0 && <span className="pill bad">{g.crit} {g.crit === 1 ? 'crítica' : 'críticas'}</span>}
+          {g.warn > 0 && <span className="pill warn">{g.warn} en precaución</span>}
+        </span>
+        <span className="mono al-grupo-peor">Peor: {peor.value}</span>
+      </button>
+      {abierto && (
+        <div className="tbl-wrap">
+          <table className="tbl al-tabla">
+            <thead>
+              <tr>
+                <th style={{width:120}}>Estado</th>
+                <th style={{width:150}}>Fuente</th>
+                <th>Problema</th>
+                <th className="num" style={{width:140}}>Valor</th>
+                <th style={{width:120}}>Medición</th>
+              </tr>
+            </thead>
+            <tbody>
+              {g.alertas.slice(0, limite).map(a => (
+                <tr key={a.id}>
+                  <td><span className={'pill ' + (a.sev === 'crit' ? 'bad' : 'warn')}>{a.sev === 'crit' ? 'Crítica' : 'Precaución'}</span></td>
+                  <td>
+                    <div className="mono" style={{whiteSpace:'nowrap'}}>{a.point}</div>
+                    <div style={{fontSize:11, color:'var(--text-3)'}}>{a.tipo}</div>
+                  </td>
+                  <td>
+                    <div>{a.problema}</div>
+                    <div className="mono" style={{fontSize:10, color:'var(--text-3)'}}>{conMu(a.code)}</div>
+                  </td>
+                  <td className="num"><span className="mono" style={{whiteSpace:'nowrap'}}>{conMu(a.value)}</span></td>
+                  <td className="mono" style={{color:'var(--text-3)', whiteSpace:'nowrap'}}>{a.time}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {g.alertas.length > limite && (
+            <div style={{padding:12, display:'flex', justifyContent:'center', gap:12, alignItems:'center'}}>
+              <span className="mono" style={{fontSize:11, color:'var(--text-2)'}}>{limite} DE {g.alertas.length}</span>
+              <button className="btn-ghost" onClick={() => setLimite(limite + AL_POR_GRUPO)}>Mostrar {AL_POR_GRUPO} más</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function PageAlertas() {
   const [sev, setSev] = useState('Todas');
   const [muni, setMuni] = useState('Todos');
-  const [resolved, setResolved] = useState(() => {
-    try {
-      const stored = sessionStorage.getItem('gj_resolved_alerts');
-      return stored ? new Set(JSON.parse(stored)) : new Set();
-    } catch { return new Set(); }
-  });
-
-  // Alertas reales: una por fuente que incumple la regla de calidad (mock-data.jsx)
-  const ALL_ALERTS = GJ.ALERTS;
-  const [limite, setLimite] = useState(50);
-  useEffect(() => { setLimite(50); }, [sev, muni]);
+  const [abiertos, setAbiertos] = useState(() => new Set());
 
   const ultimaMedicion = GJ.fechaCorta(GJ.ALL_POINTS.reduce((m, p) => (p.fecha > m ? p.fecha : m), ''));
 
-  function resolve(id, code, muniName) {
-    setResolved(prev => {
-      const next = new Set([...prev, id]);
-      try { sessionStorage.setItem('gj_resolved_alerts', JSON.stringify([...next])); } catch {}
-      return next;
-    });
-    if (window.showToast) window.showToast('Alerta ' + id + ' reconocida · ' + code + ' · ' + muniName, 'success');
-  }
+  const todas = useMemo(() => GJ.ALERTS.map(a => {
+    const [problema, tipo] = a.body.split(' · ');
+    return { ...a, problema, tipo: tipo ? tipo[0].toUpperCase() + tipo.slice(1) : '' };
+  }), []);
 
-  const active = ALL_ALERTS.filter(a => !resolved.has(a.id));
+  const counts = {
+    crit: todas.filter(a => a.sev === 'crit').length,
+    warn: todas.filter(a => a.sev === 'warn').length,
+  };
 
-  const filtered = active.filter(a => {
-    if (sev !== 'Todas') {
-      const map = { 'Críticas':'crit', 'Advertencias':'warn' };
-      if (a.sev !== map[sev]) return false;
-    }
+  const filtered = todas.filter(a => {
+    if (sev === 'Críticas' && a.sev !== 'crit') return false;
+    if (sev === 'Precaución' && a.sev !== 'warn') return false;
     if (muni !== 'Todos' && a.muni !== muni) return false;
     return true;
   });
 
-  const counts = {
-    crit: active.filter(a => a.sev === 'crit').length,
-    warn: active.filter(a => a.sev === 'warn').length,
-  };
+  // Agrupar por municipio; los de más alertas críticas primero
+  const grupos = useMemo(() => {
+    const m = new Map();
+    filtered.forEach(a => {
+      if (!m.has(a.muni)) m.set(a.muni, { muni: a.muni, alertas: [], crit: 0, warn: 0 });
+      const g = m.get(a.muni);
+      g.alertas.push(a);
+      g[a.sev]++;
+    });
+    return [...m.values()].sort((x, y) => y.crit - x.crit || y.warn - x.warn);
+  }, [sev, muni]);
+
+  // Con un solo municipio a la vista, se abre solo
+  const estaAbierto = g => grupos.length === 1 || abiertos.has(g.muni);
+  const alternar = g => setAbiertos(prev => {
+    const n = new Set(prev);
+    n.has(g.muni) ? n.delete(g.muni) : n.add(g.muni);
+    return n;
+  });
+  const todosAbiertos = grupos.length > 1 && grupos.every(g => abiertos.has(g.muni));
 
   return (
     <>
       <PageHead
-        crumb="DM_CALIDAD · ALERTAS HÍDRICAS"
+        crumb="ALERTAS · FUENTES FUERA DE RANGO"
         title="Centro de alertas hídricas"
         right={<>
-          <div><b>Activas:</b> {active.length}{resolved.size > 0 && <span style={{color:'var(--text-3)', marginLeft:8}}>· {resolved.size} reconocidas</span>}</div>
-          <div><b>Críticas:</b> <span style={{color:'#b5403d'}}>{counts.crit}</span></div>
+          <div><b>Fuentes con alerta:</b> {todas.length.toLocaleString('es-CO')}</div>
           <div><b>Última medición:</b> {ultimaMedicion}</div>
-          <div><b>Datos:</b> {window.GJ_API_LIVE ? 'Supabase en vivo' : 'copia estática'}</div>
+          <div><b>Datos:</b> {window.GJ_API_LIVE ? 'Supabase en vivo' : 'copia incluida en la app'}</div>
         </>}
       />
 
-      {/* Severity summary cards */}
+      {/* Resumen por severidad */}
       <div className="grid" style={{gridTemplateColumns:'repeat(2, 1fr)', gap:16, marginBottom:16}}>
         <div className="card card-pad" style={{borderLeft:'3px solid #b5403d'}}>
           <div className="kpi-label">Críticas · fuentes no aptas para beber</div>
           <div className="kpi-value tabular" style={{marginTop:10, color:'#b5403d'}}>{counts.crit.toLocaleString('es-CO')}</div>
           <div className="mono" style={{fontSize:11, color:'var(--text-2)', marginTop:12}}>
-            Conductividad &gt; 5.000 µS/cm, salinidad &gt; 4,0 mS/cm o pH fuera de 6,0–9,0
+            Conductividad &gt; 5.000 <span className="mu">µS/cm</span>, salinidad &gt; 4,0 <span className="mu">mS/cm</span> o pH fuera de 6,0–9,0
           </div>
         </div>
         <div className="card card-pad" style={{borderLeft:'3px solid #c97a2b'}}>
-          <div className="kpi-label">Advertencias · fuentes para usar con cuidado</div>
+          <div className="kpi-label">Precaución · fuentes para usar con cuidado</div>
           <div className="kpi-value tabular" style={{marginTop:10, color:'#c97a2b'}}>{counts.warn.toLocaleString('es-CO')}</div>
           <div className="mono" style={{fontSize:11, color:'var(--text-2)', marginTop:12}}>
-            Conductividad &gt; 2.500 µS/cm o pH fuera de 6,5–8,5
+            Conductividad &gt; 2.500 <span className="mu">µS/cm</span> o pH fuera de 6,5–8,5
           </div>
         </div>
       </div>
 
-      {/* Filter row */}
-      <div className="card card-pad" style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:16, gap:16, flexWrap:'wrap'}}>
-        <div className="flex center" style={{gap:18}}>
+      <p style={{fontSize:13, color:'var(--text-2)', margin:'0 0 16px', lineHeight:1.5}}>
+        Cada alerta corresponde a la medición más reciente de una fuente. Una fuente sale de esta lista cuando una medición nueva queda dentro de lo normal.
+      </p>
+
+      {/* Filtros */}
+      <div className="card card-pad" style={{display:'flex', alignItems:'center', marginBottom:16, gap:16, flexWrap:'wrap'}}>
+        <div className="flex center" style={{gap:12, flexWrap:'wrap'}}>
           <span className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.12em', textTransform:'uppercase'}}>Severidad</span>
-          <Seg options={['Todas','Críticas','Advertencias']} value={sev} onChange={setSev} />
+          <Seg options={['Todas','Críticas','Precaución']} value={sev} onChange={setSev} />
         </div>
         <div className="flex center" style={{gap:8, flexWrap:'wrap', flex:1}}>
           <span className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.12em', textTransform:'uppercase', marginRight:6}}>Municipio</span>
@@ -86,76 +157,27 @@ function PageAlertas() {
             <Chip key={m.id} active={muni===m.name} onClick={() => setMuni(muni===m.name?'Todos':m.name)}>{m.name}</Chip>
           ))}
         </div>
-        {filtered.length > 0 && (
-          <button
-            className="chip"
-            style={{padding:'6px 16px', fontSize:11, color:'var(--bad)', borderColor:'var(--bad)', whiteSpace:'nowrap', flexShrink:0}}
-            onClick={() => {
-              filtered.forEach(a => resolve(a.id, a.code, a.muni));
-            }}>
-            ✓ Reconocer todas ({filtered.length})
-          </button>
-        )}
       </div>
 
-      {/* Table */}
+      {/* Alertas agrupadas por municipio */}
       <div className="card">
-        <div className="tbl-wrap">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th style={{width:32}}></th>
-              <th style={{width:100}}>ID</th>
-              <th style={{width:120}}>Severidad</th>
-              <th style={{width:130}}>Código</th>
-              <th>Descripción</th>
-              <th style={{width:130}}>Municipio</th>
-              <th style={{width:110}}>Punto</th>
-              <th style={{width:130}}>Valor</th>
-              <th style={{width:130}}>Medición</th>
-              <th style={{width:110}}></th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.slice(0, limite).map(a => (
-              <tr key={a.id}>
-                <td><div className={'sev-dot ' + a.sev} style={{marginTop:0}}/></td>
-                <td><span className="mono" style={{color:'var(--text-2)', whiteSpace:'nowrap'}}>{a.id}</span></td>
-                <td>
-                  <span className={'pill ' + (a.sev==='crit'?'bad':a.sev==='warn'?'warn':'good')}>
-                    {a.sev==='crit'?'Crítica':'Advertencia'}
-                  </span>
-                </td>
-                <td><span className="mono" style={{color:'var(--ocre)', whiteSpace:'nowrap'}}>{a.code}</span></td>
-                <td>{a.body}</td>
-                <td>{a.muni}</td>
-                <td><span className="mono" style={{color:'var(--text-2)', whiteSpace:'nowrap'}}>{a.point}</span></td>
-                <td className="num"><span className="mono" style={{whiteSpace:'nowrap'}}>{a.value}</span></td>
-                <td className="mono" style={{color:'var(--text-3)'}}>{a.time}</td>
-                <td>
-                  <button
-                    className="chip"
-                    style={{padding:'4px 10px', fontSize:10.5}}
-                    onClick={() => resolve(a.id, a.code, a.muni)}>
-                    ✓ Reconocer
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="flex between center" style={{padding:'12px 16px', borderBottom:'1px solid var(--border)', gap:12, flexWrap:'wrap'}}>
+          <span className="mono" style={{fontSize:11, color:'var(--text-2)'}}>
+            {filtered.length.toLocaleString('es-CO')} FUENTES EN {grupos.length} {grupos.length === 1 ? 'MUNICIPIO' : 'MUNICIPIOS'}
+          </span>
+          {grupos.length > 1 && (
+            <button className="btn-ghost" style={{padding:'5px 12px', fontSize:12}}
+                    onClick={() => setAbiertos(todosAbiertos ? new Set() : new Set(grupos.map(g => g.muni)))}>
+              {todosAbiertos ? 'Cerrar todos' : 'Abrir todos'}
+            </button>
+          )}
         </div>
-        {filtered.length > limite && (
-          <div style={{padding:16, display:'flex', justifyContent:'center', gap:12, alignItems:'center', borderTop:'1px solid var(--border)'}}>
-            <span className="mono" style={{fontSize:11, color:'var(--text-2)'}}>{limite.toLocaleString('es-CO')} DE {filtered.length.toLocaleString('es-CO')}</span>
-            <button className="btn-ghost" onClick={() => setLimite(limite + 50)}>Mostrar 50 más</button>
-          </div>
-        )}
+        {grupos.map(g => (
+          <AlertaGrupo key={g.muni + sev} g={g} abierto={estaAbierto(g)} onToggle={() => alternar(g)} />
+        ))}
         {filtered.length === 0 && (
           <div style={{padding:60, textAlign:'center', color:'var(--text-3)'}}>
-            <div className="mono" style={{fontSize:11}}>
-              {active.length === 0 ? '✓ Todas las alertas han sido reconocidas.' : 'Sin alertas que coincidan con el filtro.'}
-            </div>
+            <div className="mono" style={{fontSize:11}}>Sin alertas que coincidan con el filtro.</div>
           </div>
         )}
       </div>

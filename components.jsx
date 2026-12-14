@@ -21,47 +21,38 @@ window.GJ_RUTAS = {
   admin:   { hash: '#/administracion', titulo: 'Administración · Guajiragua' },
 };
 
+// Escritorio: el nombre a la izquierda y las secciones a la derecha, con
+// "Inicio" como una sección más. Celular: el nombre arriba y las cinco secciones
+// con nombres cortos debajo, todas visibles (antes la fila se deslizaba y
+// Alertas y Administración quedaban ocultas sin ninguna pista).
 function TopNav({ page }) {
-  const left = [
-    { id: 'fisico',    label: 'Información fisicoquímica' },
-    { id: 'tend',      label: 'Análisis de tendencias' },
+  const items = [
+    { id: 'inicio',  label: 'Inicio',                    corto: 'Inicio' },
+    { id: 'fisico',  label: 'Información fisicoquímica', corto: 'Datos' },
+    { id: 'tend',    label: 'Análisis de tendencias',    corto: 'Tendencias' },
+    { id: 'alertas', label: 'Alertas',                   corto: 'Alertas' },
+    { id: 'admin',   label: 'Administración',            corto: 'Admin' },
   ];
-  const right = [
-    { id: 'alertas',   label: 'Alertas' },
-    { id: 'admin',     label: 'Administración' },
-  ];
-  // En el celular el menú es una fila deslizable: mantener visible la sección activa
-  const navRef = useRef(null);
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav || nav.scrollWidth <= nav.clientWidth) return;
-    const act = nav.querySelector('.nav-item.active');
-    if (act) nav.scrollTo({ left: Math.max(0, act.offsetLeft - 16), behavior: 'smooth' });
-    else nav.scrollTo({ left: 0, behavior: 'smooth' });
-  }, [page]);
-
   const ruta = id => (window.GJ_RUTAS[id] || window.GJ_RUTAS.inicio).hash;
-  const item = n => (
-    <a key={n.id} href={ruta(n.id)}
-       className={'nav-item' + (page === n.id ? ' active' : '')}
-       aria-current={page === n.id ? 'page' : undefined}>
-      {n.label}
-    </a>
-  );
 
   return (
-    <nav className="topnav" ref={navRef} aria-label="Secciones">
-      {left.map(item)}
-      {/* El nombre lleva a la página de inicio */}
-      <a href={ruta('inicio')}
-         className={'brand' + (page === 'inicio' ? ' active' : '')}
-         aria-label="Guajiragua, inicio"
-         aria-current={page === 'inicio' ? 'page' : undefined}>
+    <nav className="topnav" aria-label="Secciones">
+      <a href={ruta('inicio')} className="brand" aria-label="Guajiragua, inicio">
         <div className="brand-mark">
+          <BrandGlyph />
           <span className="brand-name">GUAJIRAGUA</span>
         </div>
       </a>
-      {right.map(item)}
+      <div className="nav-links">
+        {items.map(n => (
+          <a key={n.id} href={ruta(n.id)}
+             className={'nav-item' + (page === n.id ? ' active' : '')}
+             aria-current={page === n.id ? 'page' : undefined}>
+            <span className="lbl-largo">{n.label}</span>
+            <span className="lbl-corto" aria-hidden="true">{n.corto}</span>
+          </a>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -119,10 +110,12 @@ function KpiCard({ label, value, unit, delta, deltaLabel, sparkData, color, subi
       </div>
       {sparkData && <Spark data={sparkData} stroke={stroke} />}
       <div className="kpi-foot">
-        <span className={'delta ' + (bueno === null ? 'flat' : bueno ? 'up' : 'down')}>
-          {delta > 0 ? '▲' : delta < 0 ? '▼' : '—'} {delta != null ? GJ.fmtNum(Math.abs(delta)) + '%' : ''}
-        </span>
-        <span>{deltaLabel}</span>
+        {delta != null && (
+          <span className={'delta ' + (bueno === null ? 'flat' : bueno ? 'up' : 'down')}>
+            {delta > 0 ? '▲' : delta < 0 ? '▼' : '—'} {GJ.fmtNum(Math.abs(delta)) + '%'}
+          </span>
+        )}
+        {deltaLabel && <span>{deltaLabel}</span>}
       </div>
     </div>
   );
@@ -292,44 +285,39 @@ function useIsMobile(breakpoint = 780) {
   return w <= breakpoint;
 }
 
-function Heatmap({ rows, cols, getValue, format = v => v, scale }) {
-  const isMobile = useIsMobile();
+// Cada celda se colorea con la misma regla de calidad del resto de la app:
+// sin color = dentro de lo normal, ocre = precaución, rojo = crítico.
+// nivel(v, col) devuelve 'warn', 'crit' o null. Un valor ausente se muestra "—".
+const HM_ESTILO = {
+  ok:   { background: 'var(--surface-2)', color: 'var(--text)',  border: '1px solid var(--border)' },
+  warn: { background: '#f6e7d4',          color: '#6e3f10',      border: '1px solid #e3c49c' },
+  crit: { background: '#b5403d',          color: '#ffffff',      border: '1px solid #b5403d' },
+  nd:   { background: 'transparent',      color: 'var(--text-3)', border: '1px dashed var(--border-2)' },
+};
+function HeatmapLeyenda() {
+  const sw = st => <span className="sw" style={{ background: st.background, border: st.border }} />;
+  return (
+    <div className="legend">
+      <span>{sw(HM_ESTILO.ok)}Normal</span>
+      <span>{sw(HM_ESTILO.warn)}Precaución</span>
+      <span>{sw(HM_ESTILO.crit)}Crítico</span>
+      <span>{sw(HM_ESTILO.nd)}Sin medición</span>
+    </div>
+  );
+}
+window.HeatmapLeyenda = HeatmapLeyenda;
 
-  const allVals = [];
-  rows.forEach(r => cols.forEach(c => allVals.push(getValue(r, c))));
-  const min = scale?.min ?? Math.min(...allVals);
-  const max = scale?.max ?? Math.max(...allVals);
-  // Texto blanco o negro según cuál contraste más con el color de la celda
-  const tinta = (v) => {
-    const [r, g, b] = lerp(v).match(/\d+/g).map(Number);
-    const f = x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
-    const L = 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-    return 1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? '#ffffff' : '#000000';
-  };
-  const lerp = (v) => {
-    const t = (v - min) / (max - min || 1);
-    const stops = [
-      { p: 0,    r:0xf2, g:0xf5, b:0xfa },
-      { p: 0.45, r:0x6e, g:0x8d, b:0xbd },
-      { p: 0.70, r:0x9a, g:0x6a, b:0x8c },
-      { p: 1.00, r:0xb5, g:0x40, b:0x3d },
-    ];
-    let i = 0;
-    while (i < stops.length - 1 && t > stops[i+1].p) i++;
-    const lo = stops[i], hi = stops[Math.min(i+1, stops.length-1)];
-    const span = (hi.p - lo.p) || 1;
-    const tt = (t - lo.p) / span;
-    const r = Math.round(lo.r + (hi.r - lo.r) * tt);
-    const g = Math.round(lo.g + (hi.g - lo.g) * tt);
-    const bl = Math.round(lo.b + (hi.b - lo.b) * tt);
-    return `rgb(${r},${g},${bl})`;
-  };
+function Heatmap({ rows, cols, getValue, format = v => v, nivel = () => null }) {
+  const isMobile = useIsMobile();
+  const estilo = (v, c) => v == null ? HM_ESTILO.nd : HM_ESTILO[nivel(v, c) || 'ok'];
+  const texto  = (v, c) => v == null ? '—' : format(v, c);
+  const titulo = (r, c, v) => `${r.name} · ${c.label}: ${v == null ? 'sin medición' : format(v, c)}`;
   const shortLabel = (label) => label
-    .replace(' (Seca)', ' S').replace(' (Húmeda)', ' H')
+    .replace(' (Seca)', ' S').replace(' (Lluvias)', ' L')
     .replace('Cond. µS/cm', 'Cond').replace('Sal. mS/cm', 'Sal')
     .replace('Temp. °C', 'Temp').replace('STD mg/L', 'STD');
 
-  // ── Mobile: card layout, one card per municipality ─────────────
+  // ── Celular: una tarjeta por municipio ─────────────
   if (isMobile) {
     return (
       <div style={{display:'flex', flexDirection:'column', gap:10}}>
@@ -345,18 +333,15 @@ function Heatmap({ rows, cols, getValue, format = v => v, scale }) {
                 {r.zona?.toUpperCase()} GUAJIRA
               </span>
             </div>
-            <div style={{display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:2, padding:2, background:'var(--border)'}}>
+            <div style={{display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:4, padding:4}}>
               {cols.map(c => {
                 const v = getValue(r, c);
-                const t = (v - min) / (max - min || 1);
                 return (
-                  <div key={c.key} style={{
-                    background: lerp(v),
-                    color: tinta(v),
-                    padding:'10px 4px', textAlign:'center', borderRadius:2,
+                  <div key={c.key} title={titulo(r, c, v)} style={{
+                    ...estilo(v, c), padding:'10px 4px', textAlign:'center', borderRadius:2,
                   }}>
                     <div className="mono tabular" style={{fontSize:13, fontWeight:500, lineHeight:1}}>
-                      {format(v, c)}
+                      {texto(v, c)}
                     </div>
                     <div style={{fontSize:9, marginTop:4, opacity:0.75, fontFamily:'inherit'}}>
                       {shortLabel(c.label)}
@@ -371,12 +356,12 @@ function Heatmap({ rows, cols, getValue, format = v => v, scale }) {
     );
   }
 
-  // ── Desktop: table layout ──────────────────────────────────────
+  // ── Escritorio: tabla ──────────────────────────────────────
   return (
     <table className="tbl" style={{tableLayout:'fixed'}}>
       <thead>
         <tr>
-          <th style={{width:120}}>Municipio</th>
+          <th style={{width:140}}>Municipio</th>
           {cols.map(c => <th key={c.key} style={{textAlign:'center'}}>{conMu(c.label)}</th>)}
         </tr>
       </thead>
@@ -391,14 +376,13 @@ function Heatmap({ rows, cols, getValue, format = v => v, scale }) {
               const v = getValue(r, c);
               return (
                 <td key={c.key} style={{textAlign:'center', padding:4}}>
-                  <div style={{
-                    background: lerp(v),
-                    color: tinta(v),
-                    padding: '12px 0',
+                  <div title={titulo(r, c, v)} style={{
+                    ...estilo(v, c),
+                    padding: '10px 0',
                     fontFamily: 'SF Mono, ui-monospace, JetBrains Mono, Menlo, Monaco, monospace',
                     fontSize: 12,
                     borderRadius: 2,
-                  }}>{format(v, c)}</div>
+                  }}>{texto(v, c)}</div>
                 </td>
               );
             })}
@@ -412,10 +396,12 @@ function Heatmap({ rows, cols, getValue, format = v => v, scale }) {
 // ── Dual-line chart (seca vs húmeda) ─────────────────────────────
 // realIdx: índices de los meses con medición real. Si se indica, el resto de la
 // curva se dibuja punteada (estimada) y los meses medidos se destacan.
-function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c97a2b', colorB = '#2c5fa6', yMin, yMax, unit, tickFormat, realIdx }) {
+function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c97a2b', colorB = '#2c5fa6', yMin, yMax, unit, tickFormat, realIdx, banda, ticks: nTicks = 4 }) {
   const hayEstimados = Array.isArray(realIdx);
   const esReal = i => !hayEstimados || realIdx.includes(i);
-  const w = 760, h = 240, padL = 40, padR = 16, padT = 16, padB = 28;
+  // En el celular se dibuja con menos ancho para que los textos sigan legibles
+  const movil = useIsMobile();
+  const w = movil ? 360 : 760, h = movil ? 220 : 240, padL = 40, padR = 12, padT = 16, padB = 28;
   const clipId = useMemo(() => 'dlc-' + Math.random().toString(36).slice(2), []);
   const all = [...seriesA, ...seriesB].filter(v => v != null);
   if (!all.length) return null;
@@ -429,12 +415,13 @@ function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c9
   const yScale = (v) => padT + (1 - (v - min) / (max - min)) * (h - padT - padB);
   function line(data, color) {
     const pts = data.map((v, i) => v == null ? null : [padL + i * step, yScale(v), i, v]).filter(Boolean);
-    if (pts.length < 2) return null;
+    if (!pts.length) return null;
     const d = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    // Con un solo punto (solo la medición real) no se dibuja línea
     return (
       <g>
-        <path d={d} fill="none" stroke={color} strokeWidth="1.5"
-              strokeDasharray={hayEstimados ? '5 4' : undefined} opacity={hayEstimados ? 0.75 : 1} />
+        {pts.length > 1 && <path d={d} fill="none" stroke={color} strokeWidth="1.5"
+              strokeDasharray={hayEstimados ? '5 4' : undefined} opacity={hayEstimados ? 0.75 : 1} />}
         {pts.map(p => esReal(p[2])
           ? <circle key={p[2]} cx={p[0]} cy={p[1]} r={hayEstimados ? 5 : 2.4} fill={hayEstimados ? color : '#0f1419'} stroke={hayEstimados ? '#ffffff' : color} strokeWidth={hayEstimados ? 1.5 : 1.2}>
               <title>{`${months[p[2]]} · medido · ${tickFormat ? tickFormat(p[3]) : GJ.fmtNum(p[3], 2)}`}</title>
@@ -446,7 +433,7 @@ function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c9
     );
   }
   // y grid
-  const ticks = 4;
+  const ticks = nTicks;
   const grid = [];
   for (let i = 0; i <= ticks; i++) {
     const v = min + (max - min) * (i / ticks);
@@ -460,12 +447,12 @@ function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c9
   }
   return (
     <div>
-      <div className="flex between center" style={{marginBottom:8}}>
-        <div className="legend">
+      <div className="flex between center" style={{marginBottom:8, flexWrap:'wrap', gap:8}}>
+        <div className="legend" style={{flexWrap:'wrap'}}>
           <span><span className="sw" style={{background: colorA}}/>{labelA}</span>
           <span><span className="sw" style={{background: colorB}}/>{labelB}</span>
           {hayEstimados && <span><span style={{display:'inline-block', width:10, height:10, borderRadius:'50%', background:'#0f0f0f', marginRight:6, verticalAlign:'middle'}}/>Medido</span>}
-          {hayEstimados && <span><span style={{display:'inline-block', width:16, borderTop:'1.5px dashed #0f0f0f', marginRight:6, verticalAlign:'middle'}}/>Estimado</span>}
+          {hayEstimados && [...seriesA, ...seriesB].filter(v => v != null).length > 2 && <span><span style={{display:'inline-block', width:16, borderTop:'1.5px dashed #0f0f0f', marginRight:6, verticalAlign:'middle'}}/>Estimado</span>}
         </div>
         <div className="mono" style={{fontSize:10, color:'var(--text-3)'}}>{conMu(unit)}</div>
       </div>
@@ -475,6 +462,15 @@ function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c9
             <rect x={padL} y={padT} width={w - padL - padR} height={h - padT - padB} />
           </clipPath>
         </defs>
+        {banda && (() => {
+          const y1 = yScale(Math.min(banda.to, max)), y2 = yScale(Math.max(banda.from, min));
+          return (
+            <g>
+              <rect x={padL} y={y1} width={w - padL - padR} height={Math.max(0, y2 - y1)} fill="#2e8b57" opacity="0.07" />
+              <text x={w - padR - 4} y={y1 + 11} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, monospace" fill="#1d6b3f">{banda.label}</text>
+            </g>
+          );
+        })()}
         {grid}
         <g clipPath={`url(#${clipId})`}>
           {line(seriesA, colorA)}

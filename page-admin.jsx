@@ -40,7 +40,7 @@ function DetailModal({ point, onClose }) {
   ];
   const metrics = [
     { label:'pH',           value: GJ.fmtNum(point.ph), unit:'',       warn: !phOk },
-    { label:'Conductividad',value: point.cond.toLocaleString('es-CO'), unit:'µS/cm', warn: point.cond > 2500 },
+    { label:'Conductividad',value: GJ.fmtMiles(point.cond), unit:'µS/cm', warn: point.cond > 2500 },
     { label:'Salinidad',    value: GJ.fmtNum(point.sal, 3), unit:'mS/cm', warn: point.sal > 2.0 },
     { label:'Temperatura',  value: GJ.fmtNum(point.temp), unit:'°C',      warn: false },
     { label:'STD',          value: GJ.fmtMiles(point.std),  unit:'mg/L',  warn: point.std > 5000 },
@@ -203,7 +203,7 @@ function NuevoPuntoModal({ onClose, onSave }) {
   return (
     <Modal
       title="Nuevo punto de monitoreo"
-      crumb="DIM_PUNTO_MONITOREO · INSERTAR"
+      crumb="PUNTOS DE MONITOREO · NUEVO"
       onClose={saving ? () => {} : onClose}
       size="md"
       footer={<>
@@ -294,7 +294,7 @@ function PageAdmin() {
   return (
     <>
       <PageHead
-        crumb="DWH · ADMINISTRACIÓN"
+        crumb="ADMINISTRACIÓN"
         title="Administración"
         right={<>
           <div><b>Tabla:</b> fact_medicion</div>
