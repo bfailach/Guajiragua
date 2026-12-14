@@ -47,7 +47,7 @@ function colorForMuni(agg, filter) {
   if (filter === 'estado') {
     const t = agg.criticos / Math.max(agg.n, 1);
     if (t > 0.18) return { fill: '#b5403d', op: 0.70 };
-    if (t > 0.10) return { fill: '#b5403d', op: 0.40 };
+    if (t > 0.10) return { fill: '#c97a2b', op: 0.65 };
     return { fill: '#2e8b57', op: 0.55 };
   }
   if (filter === 'sal') {
@@ -74,9 +74,11 @@ function tooltipHTML(m, a) {
 }
 
 // Candidate GeoJSON sources (try in order)
+// Los contornos de La Guajira van incluidos en la app (guajira-municipios.geojson,
+// unos 9 KB, extraídos de TakaraDasein/JSON-Colombia). Antes se descargaba el
+// archivo de todo el país (2,8 MB) de GitHub tras dos direcciones que ya no existen.
 const GEOJSON_URLS = [
-  'https://raw.githubusercontent.com/caticoa3/colombia_mapa/master/colombia_municipios.geojson',
-  'https://raw.githubusercontent.com/caticoa3/colombia_mapa/master/mpio.geojson',
+  'guajira-municipios.geojson',
   'https://raw.githubusercontent.com/TakaraDasein/JSON-Colombia/main/colombia-por-municipios.geojson',
 ];
 
@@ -199,13 +201,10 @@ function MapGuajira({ selected, onSelect, filter = 'estado', temporada }) {
   return (
     <div className="map-wrap" ref={wrapRef}>
       {status === 'loading' && (
-        <div style={statusBoxStyle()}>Cargando contornos municipales…</div>
-      )}
-      {status === 'circles' && (
-        <div style={statusBoxStyle()}>Sin contornos GeoJSON · usando posiciones</div>
+        <div style={statusBoxStyle()}>Cargando mapa…</div>
       )}
       {status === 'error' && (
-        <div style={statusBoxStyle()}>Error de inicialización del mapa</div>
+        <div style={statusBoxStyle()}>No se pudo cargar el mapa</div>
       )}
     </div>
   );
@@ -270,7 +269,7 @@ function addPolygons(map, features, aggByMuni, onSelect, selectedFromRef, polyLa
 function addCircleFallback(map, aggByMuni, onSelect, selectedFromRef, polyLayerRef, labelLayerRef, filter) {
   GJ.MUNICIPIOS.forEach(m => {
     const a = aggByMuni[m.id];
-    const r = Math.max(10, Math.sqrt(a?.n || 1) * 1.7);
+    const r = Math.max(8, Math.sqrt(a?.n || 1) * 1.1);
     const { fill, op } = colorForMuni(a, filter);
     const circle = L.circleMarker([m.lat, m.lon], {
       radius: r,

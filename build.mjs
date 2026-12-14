@@ -14,7 +14,7 @@
 
 import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const OUT = 'dist';
@@ -82,6 +82,9 @@ for (const f of ['config.js', 'api-client.js', 'real-data.js']) {
 // 4. Estilos
 const css = await transform(readFileSync('styles.css', 'utf8'), { loader: 'css', minify: true });
 const cssFile = escribir('styles', 'css', css.code);
+
+// 4b. Contornos de los municipios de La Guajira (los pide el mapa por su nombre)
+copyFileSync('guajira-municipios.geojson', join(OUT, 'guajira-municipios.geojson'));
 
 // 5. index.html de producción
 let out = html;

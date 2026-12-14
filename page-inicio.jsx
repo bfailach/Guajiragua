@@ -201,7 +201,7 @@ function FuentesCercanas() {
   const aptaCercana = cercanas.find(x => x.p.estado === 'Apta');
 
   return (
-    <div className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div id="fuentes-cerca" className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14, scrollMarginTop: 120 }}>
       <SecTitle title="Fuentes cerca de ti" sub={pos ? 'ORDENADAS POR DISTANCIA' : null}
                 right={pos && <button className="btn-ghost" style={{ padding: '6px 12px', fontSize: 12 }} onClick={ubicar}>Actualizar ubicación</button>} />
 
@@ -277,6 +277,12 @@ function PageInicio({ setPage }) {
       <p style={{ margin: '-12px 0 24px', fontSize: 16, lineHeight: 1.55, color: 'var(--text-2)', maxWidth: 760 }}>
         Resultados de las mediciones hechas en pozos, aljibes y manantiales de La Guajira. Consulta tu municipio o las fuentes cercanas a ti y mira qué hacer con el agua según su estado.
       </p>
+
+      {/* En el celular, "Fuentes cerca de ti" queda debajo del resumen del municipio */}
+      <button className="btn-primary solo-movil" style={{ minHeight: 44, width: '100%', margin: '-8px 0 16px' }}
+              onClick={() => { const el = document.getElementById('fuentes-cerca'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
+        Ver fuentes cerca de mí ↓
+      </button>
 
       <div className="grid" style={{ gridTemplateColumns: '1.6fr 1fr', gap: 16, marginBottom: 16 }}>
         <div className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

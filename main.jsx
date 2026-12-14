@@ -21,10 +21,11 @@ function AppFooter() {
       gap: 12,
     }}>
       <div style={{display:'flex', gap:20, flexWrap:'wrap', alignItems:'center'}}>
+        <span className="mono" style={{fontSize:9, color:'var(--text-3)', letterSpacing:'0.1em'}}>FUENTE DE LOS DATOS</span>
         {GJ.ACTORS.map(a => (
           <div key={a.code} style={{display:'flex', flexDirection:'column'}}>
-            <span className="mono" style={{fontSize:9, color:'var(--text-3)', letterSpacing:'0.1em', textTransform:'uppercase'}}>{a.code}</span>
-            <span style={{fontSize:11, color:'var(--text-2)', marginTop:1}}>{a.name}</span>
+            <span style={{fontSize:11, color:'var(--text-2)'}}>{a.name}</span>
+            <span className="mono" style={{fontSize:9, color:'var(--text-3)', marginTop:1}}>{a.role}</span>
           </div>
         ))}
       </div>
@@ -39,8 +40,8 @@ function AppFooter() {
           }}/>
           <span className="mono" style={{fontSize:9, color: apiLive ? '#2e8b57' : 'var(--text-3)', letterSpacing:'0.08em'}}>
             {apiLive
-              ? 'SUPABASE · LIVE'
-              : 'OFFLINE · DATOS ESTÁTICOS'}
+              ? 'DATOS EN VIVO'
+              : 'COPIA DE LOS DATOS INCLUIDA EN LA APP'}
           </span>
         </div>
         <span className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.08em'}}>

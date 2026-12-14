@@ -8,7 +8,26 @@ function AdminLogin({ onDone }) {
   const [contrasena, setContrasena] = useState('');
   const [error, setError]           = useState('');
   const [enviando, setEnviando]     = useState(false);
-  const offline = !window.GJ_API_LIVE;
+  // Estado del servidor: el plan gratuito de Render tarda hasta ~35 s en despertar,
+  // así que mientras tanto se dice "conectando" en vez de "no disponible".
+  const [servidor, setServidor] = useState(window.GJ_API_LIVE ? 'listo' : 'conectando');
+  useEffect(() => {
+    let vivo = true;
+    if (servidor === 'conectando' && !window.GJ_API_LIVE) {
+      (window.GJ_API_READY || Promise.resolve(false)).then(ok => { if (vivo) setServidor(ok ? 'listo' : 'caido'); });
+    }
+    return () => { vivo = false; };
+  }, []);
+  async function reintentar() {
+    setServidor('conectando');
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 40000);
+      const r = await fetch(window.GJ_CONFIG.apiBase + '/api/health', { signal: ctrl.signal });
+      clearTimeout(t);
+      setServidor(r.ok ? 'listo' : 'caido');
+    } catch (e) { setServidor('caido'); }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -30,7 +49,7 @@ function AdminLogin({ onDone }) {
 
   return (
     <>
-      <PageHead crumb="DWH · ADMINISTRACIÓN" title="Administración" />
+      <PageHead crumb="ACCESO DEL EQUIPO" title="Administración" />
       <div style={{display:'flex', justifyContent:'center', padding:'32px 24px 48px'}}>
         <form className="card" onSubmit={submit} noValidate
               style={{width:'min(400px, 100%)', padding:0}}>
@@ -42,10 +61,20 @@ function AdminLogin({ onDone }) {
             <p style={{fontSize:12, color:'var(--text-2)', margin:'0 0 18px', lineHeight:1.5}}>
               Inicie sesión para gestionar puntos de monitoreo y generar reportes.
             </p>
-            {offline && (
-              <p className="mono" style={{fontSize:10, color:'#b5403d', margin:'0 0 14px', lineHeight:1.5}}>
-                El servidor no está disponible en este momento. El inicio de sesión requiere conexión con el API.
+            {servidor === 'conectando' && (
+              <p className="mono" role="status" style={{fontSize:10, color:'var(--text-2)', margin:'0 0 14px', lineHeight:1.5}}>
+                Conectando con el servidor… La primera conexión del día puede tardar hasta 30 segundos.
               </p>
+            )}
+            {servidor === 'caido' && (
+              <div role="status" style={{display:'flex', gap:12, alignItems:'center', justifyContent:'space-between', margin:'0 0 14px'}}>
+                <p className="mono" style={{fontSize:10, color:'#9a2f2c', margin:0, lineHeight:1.5}}>
+                  No hubo respuesta del servidor. El inicio de sesión necesita conexión.
+                </p>
+                <button type="button" className="btn-ghost" style={{padding:'5px 12px', fontSize:12, flexShrink:0}} onClick={reintentar}>
+                  Reintentar
+                </button>
+              </div>
             )}
             <div className="field">
               <label htmlFor="gj-user">Usuario</label>
@@ -62,7 +91,7 @@ function AdminLogin({ onDone }) {
             </div>
           </div>
           <div className="modal-foot">
-            <button type="submit" className="btn-primary" disabled={enviando}>
+            <button type="submit" className="btn-primary" disabled={enviando || servidor === 'conectando'}>
               {enviando ? 'Verificando…' : 'Iniciar sesión'}
             </button>
           </div>

@@ -28,7 +28,7 @@ function buildPDFHtml({ pts, sample, muniStats, selectedVars, varCols, periodo, 
 
   const muniRows = muniStats.map(m =>
     `<tr><td>${escHtml(m.name)}</td><td>${escHtml(m.zona)}</td><td>${escHtml(m.n)}</td>
-     <td>${GJ.fmtNum(m.ph, 2)}</td><td>${m.cond.toLocaleString('es-CO')}</td>
+     <td>${GJ.fmtNum(m.ph, 2)}</td><td>${GJ.fmtMiles(m.cond)}</td>
      <td>${GJ.fmtNum(m.sal, 2)}</td>
      <td><span class="tag critico">${m.criticos}</span></td>
      <td><span class="tag apta">${m.apta}</span></td></tr>`
