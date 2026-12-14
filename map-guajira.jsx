@@ -129,10 +129,14 @@ function MapGuajira({ selected, onSelect, filter = 'estado', temporada }) {
       attributionControl: true,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '© OSM · CARTO',
-      subdomains: 'abcd',
+    // Mapa base de OpenStreetMap, sin clave. Se muestra en gris (clase
+    // mapa-base-gris en styles.css) para que no compita con los colores de los
+    // municipios. CARTO, que se usaba antes, ahora exige una clave y sin ella
+    // marca cada mosaico con "API key required".
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 18,
+      className: 'mapa-base-gris',
     }).addTo(map);
 
     mapRef.current = map;
