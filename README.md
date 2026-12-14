@@ -202,6 +202,7 @@ En el editor SQL de Supabase, ejecutar en orden:
 1. `api/schema.sql`
 2. `api/create_functions.sql`
 3. `api/migraciones/002_seguridad_rls.sql`, que activa RLS y deja la base accesible solo con la clave secreta
+4. `api/migraciones/003_registrar_medicion.sql`, la función que usa la API para registrar puntos nuevos
 
 En una base cargada antes de la corrección de valores ausentes, ejecutar además `api/migraciones/001_valores_ausentes.sql`. Es idempotente.
 
@@ -283,8 +284,9 @@ La URL de la API que usa el frontend se define en `config.js`: `http://localhost
 | `GET` | `/api/series/{variable}?zona=` | Serie mensual de `ph`, `sal`, `cond` o `temp` |
 | `POST` | `/api/auth/login` | Inicio de sesión administrativo |
 | `GET` | `/api/auth/me` | Validación de la sesión actual |
+| `POST` | `/api/puntos` | Registra un punto con su medición. Requiere sesión de administrador |
 
-Los endpoints de consulta son públicos y de solo lectura.
+Los endpoints de consulta son públicos y de solo lectura. `POST /api/puntos` es el único que escribe: asigna el siguiente código `GJ-NNNNN`, calcula el estado con `api/calidad.py` y guarda el punto y la medición en una sola transacción (función `registrar_medicion`). Salinidad, temperatura, STD y profundidad son opcionales; pH, conductividad, fecha y coordenadas son obligatorios.
 
 ## Autenticación
 
@@ -294,7 +296,7 @@ La página de administración, que incluye el generador de reportes, exige inici
 - `POST /api/auth/login` devuelve un token firmado con HMAC-SHA256 y fecha de vencimiento. El cliente lo envía en la cabecera `Authorization: Bearer`.
 - El frontend guarda la sesión en `sessionStorage`. La sesión termina al cerrar la pestaña, al vencer el token o con la opción de cerrar sesión.
 - Tras 5 intentos fallidos desde una misma IP, o 20 en total, el inicio de sesión se bloquea durante 15 minutos.
-- Los futuros endpoints de escritura deben protegerse con la dependencia `require_admin` de `api/auth.py`:
+- Los endpoints de escritura se protegen con la dependencia `require_admin` de `api/auth.py`, como `POST /api/puntos`:
 
 ```python
 from fastapi import Depends
@@ -308,7 +310,7 @@ def crear_medicion(...):
 ## Limitaciones conocidas
 
 - **Series mensuales estimadas.** Los datos cubren dos campañas: febrero de 2026 (época seca) y octubre de 2025 (época húmeda). La serie de 12 meses del análisis de tendencias completa los meses intermedios con factores estacionales. La gráfica marca con puntos llenos los dos meses medidos y dibuja punteada la parte estimada; las cifras y los indicadores de esa página se calculan solo con los meses medidos.
-- **Registro de puntos sin persistencia.** El formulario de nuevo punto de monitoreo valida los datos pero aún no los envía a la API.
+- **Puntos registrados.** Se pueden crear desde Administración, pero no editar ni desactivar desde la interfaz; eso se hace por ahora en el editor de tablas de Supabase.
 - **Reportes.** El generador produce y descarga reportes en PDF, CSV y XLSX en el momento. No hay programación, envío por correo ni historial guardado en el servidor: la lista de reportes generados se limita a la sesión actual.
 - **Alertas reconocidas.** El reconocimiento de alertas se pierde al recargar la página.
 - **Salinidades inconsistentes.** En cuatro mediciones (GJ-00165, GJ-00200, GJ-01612, GJ-01717) la salinidad es entre 2 y 10 veces mayor que la correspondiente a su conductividad. En GJ-00165 los sólidos disueltos sí corresponden a la conductividad; en las otras tres también son anómalos. Probablemente son errores de registro. Se conservan tal como están en la fuente y las cuatro quedan clasificadas como `Crítico` por salinidad > 4,0 mS/cm.
