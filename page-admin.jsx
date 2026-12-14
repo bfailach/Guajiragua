@@ -110,120 +110,141 @@ function DetailModal({ point, onClose }) {
 }
 
 // ── Nuevo punto form modal ───────────────────────────────────
+// Campo de formulario. Va fuera del modal: si se definiera dentro, React lo
+// recrearía en cada tecla y el cursor saldría del campo.
+function Campo({ id, label, hint, type = 'number', value, onChange, options, step, error }) {
+  return (
+    <div className="field">
+      <label htmlFor={'np-' + id}>{conMu(label)}</label>
+      {options ? (
+        <select id={'np-' + id} value={value} onChange={e => onChange(e.target.value)} className={error ? 'err-field' : ''}>
+          {options.map(o => <option key={o.value != null ? o.value : o} value={o.value != null ? o.value : o}>{o.label != null ? o.label : o}</option>)}
+        </select>
+      ) : (
+        <input id={'np-' + id} type={type} value={value} step={step} onChange={e => onChange(e.target.value)} className={error ? 'err-field' : ''} />
+      )}
+      {hint && !error && <div className="hint">{conMu(hint)}</div>}
+      {error && <div className="err-msg">⚠ {error}</div>}
+    </div>
+  );
+}
+
+// Fecha local (no UTC) en formato AAAA-MM-DD
+function hoyLocal() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 function NuevoPuntoModal({ onClose, onSave }) {
   const empty = {
     muni: GJ.MUNICIPIOS[0].id,
     tipo: 'Pozo', uso: 'Doméstico', metodo: 'Sonda multiparámetro',
-    temporada: 'Seca',
+    temporada: 'Seca', fecha: hoyLocal(),
+    lat: '', lon: '',
     ph: '', cond: '', sal: '', temp: '', std: '', prof: '',
   };
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const offline = !window.GJ_API_LIVE;
 
   function set(k, v) {
     setForm(f => ({ ...f, [k]: v }));
     setErrors(e => ({ ...e, [k]: null }));
   }
 
+  // Número o null si el campo está vacío
+  const num = v => (String(v).trim() === '' ? null : parseFloat(v));
+
   function validate() {
     const e = {};
-    const ph = parseFloat(form.ph);
-    const cond = parseFloat(form.cond);
-    const sal = parseFloat(form.sal);
-    const temp = parseFloat(form.temp);
-    const std = parseFloat(form.std);
-    const prof = parseFloat(form.prof);
-    if (isNaN(ph)   || ph < 5.0 || ph > 10.0) e.ph   = 'Rango válido: 5.0 – 10.0';
-    if (isNaN(cond) || cond <= 0)              e.cond = 'Valor positivo requerido';
-    if (isNaN(sal)  || sal < 0)                e.sal  = 'Valor ≥ 0 requerido';
-    if (isNaN(temp) || temp < 15 || temp > 45) e.temp = 'Rango válido: 15 – 45 °C';
-    if (isNaN(std)  || std <= 0)               e.std  = 'Valor positivo requerido';
-    if (isNaN(prof) || prof <= 0)              e.prof = 'Profundidad positiva requerida';
+    const v = k => num(form[k]);
+    const req = (k, ok, msg) => { const x = v(k); if (x == null || isNaN(x) || !ok(x)) e[k] = msg; };
+    const opt = (k, ok, msg) => { const x = v(k); if (x != null && (isNaN(x) || !ok(x))) e[k] = msg; };
+
+    if (!form.fecha)            e.fecha = 'Fecha requerida';
+    else if (form.fecha > hoyLocal()) e.fecha = 'La fecha no puede ser futura';
+    req('lat',  x => x >= 10.0 && x <= 12.6,  'Latitud de La Guajira: 10.0 – 12.6');
+    req('lon',  x => x >= -73.8 && x <= -71.0, 'Longitud de La Guajira: −73.8 – −71.0');
+    req('ph',   x => x >= 5.0 && x <= 10.0,   'Rango válido: 5.0 – 10.0');
+    req('cond', x => x > 0,                   'Valor positivo requerido');
+    opt('sal',  x => x >= 0,                  'Valor ≥ 0');
+    opt('temp', x => x >= 15 && x <= 45,      'Rango válido: 15 – 45 °C');
+    opt('std',  x => x >= 0,                  'Valor ≥ 0');
+    opt('prof', x => x > 0,                   'Profundidad positiva');
     return e;
   }
 
-  function submit() {
+  async function submit() {
     const e = validate();
     if (Object.keys(e).length > 0) { setErrors(e); return; }
     setSaving(true);
-    // Simulate async save
-    setTimeout(() => {
-      onSave({
-        id: 'GJ-' + String(Math.floor(Math.random() * 9000) + 1000).padStart(5, '0'),
-        muni: form.muni,
-        muniName: (GJ.MUNICIPIOS.find(m => m.id === form.muni) || {}).name || '',
-        zona: (GJ.MUNICIPIOS.find(m => m.id === form.muni) || {}).zona || '',
-        tipo: form.tipo, uso: form.uso, metodo: form.metodo, temporada: form.temporada,
-        ph: parseFloat(parseFloat(form.ph).toFixed(2)),
-        cond: Math.round(parseFloat(form.cond)),
-        sal: parseFloat(parseFloat(form.sal).toFixed(3)),
-        temp: parseFloat(parseFloat(form.temp).toFixed(1)),
-        std: Math.round(parseFloat(form.std)),
-        prof: parseFloat(parseFloat(form.prof).toFixed(1)),
-        estado: GJ.clasificarEstado({
-          ph:   parseFloat(form.ph),
-          cond: parseFloat(form.cond),
-          sal:  parseFloat(form.sal),
-        }),
-        activo: true,
-        fecha: new Date().toISOString().slice(0, 10),
+    setServerError('');
+    try {
+      const punto = await window.GJ_API.post('/api/puntos', {
+        muni: form.muni, tipo: form.tipo, uso: form.uso, metodo: form.metodo,
+        temporada: form.temporada, fecha: form.fecha,
+        lat: num(form.lat), lon: num(form.lon),
+        ph: num(form.ph), cond: num(form.cond), sal: num(form.sal),
+        temp: num(form.temp), std: num(form.std), prof: num(form.prof),
       });
+      onSave(punto);
+    } catch (err) {
+      setServerError(err.message || 'No se pudo guardar el punto.');
       setSaving(false);
-    }, 900);
+    }
   }
 
-  const F = ({ id, label, hint, type = 'number', value, onChange, options, step }) => (
-    <div className="field">
-      <label>{conMu(label)}</label>
-      {options ? (
-        <select value={value} onChange={e => onChange(e.target.value)} className={errors[id] ? 'err-field' : ''}>
-          {options.map(o => <option key={o.value != null ? o.value : o} value={o.value != null ? o.value : o}>{o.label != null ? o.label : o}</option>)}
-        </select>
-      ) : (
-        <input type={type} value={value} step={step} onChange={e => onChange(e.target.value)} className={errors[id] ? 'err-field' : ''} />
-      )}
-      {hint && !errors[id] && <div className="hint">{conMu(hint)}</div>}
-      {errors[id] && <div className="err-msg">⚠ {errors[id]}</div>}
-    </div>
+  const campo = (id, label, extra) => (
+    <Campo id={id} label={label} value={form[id]} onChange={v => set(id, v)} error={errors[id]} {...extra} />
   );
 
   return (
     <Modal
       title="Nuevo punto de monitoreo"
       crumb="DIM_PUNTO_MONITOREO · INSERTAR"
-      onClose={onClose}
+      onClose={saving ? () => {} : onClose}
       size="md"
       footer={<>
         <button className="btn-ghost" onClick={onClose} disabled={saving}>Cancelar</button>
-        <button className="btn-primary" onClick={submit} disabled={saving}>
+        <button className="btn-primary" onClick={submit} disabled={saving || offline}>
           {saving ? '↻ Guardando…' : '+ Registrar punto'}
         </button>
       </>}>
+      {offline && (
+        <p className="mono" style={{fontSize:10.5, color:'#b5403d', margin:'0 0 14px', lineHeight:1.5}}>
+          El servidor no está disponible. Para guardar un punto se necesita conexión con la API.
+        </p>
+      )}
       <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:0, columnGap:24}}>
-        <F id="muni" label="Municipio" value={form.muni} onChange={v => set('muni', v)}
-           options={GJ.MUNICIPIOS.map(m => ({ value: m.id, label: m.name }))} />
-        <F id="tipo" label="Tipo de captación" value={form.tipo} onChange={v => set('tipo', v)}
-           options={GJ.TIPOS} />
-        <F id="uso" label="Uso del agua" value={form.uso} onChange={v => set('uso', v)}
-           options={GJ.USOS} />
-        <F id="metodo" label="Método de medición" value={form.metodo} onChange={v => set('metodo', v)}
-           options={GJ.METODOS} />
-        <F id="temporada" label="Época" value={form.temporada} onChange={v => set('temporada', v)}
-           options={['Seca', 'Húmeda']} />
+        {campo('muni', 'Municipio', { options: GJ.MUNICIPIOS.map(m => ({ value: m.id, label: m.name })) })}
+        {campo('tipo', 'Tipo de captación', { options: GJ.TIPOS })}
+        {campo('uso', 'Uso del agua', { options: GJ.USOS })}
+        {campo('metodo', 'Método de medición', { options: GJ.METODOS })}
+        {campo('temporada', 'Época', { options: ['Seca', 'Húmeda'] })}
+        {campo('fecha', 'Fecha de medición', { type: 'date' })}
+        {campo('lat', 'Latitud', { step: '0.000001', hint: 'Grados decimales · ej. 11.5442' })}
+        {campo('lon', 'Longitud', { step: '0.000001', hint: 'Grados decimales · ej. −72.9069' })}
       </div>
 
       <hr style={{border:'none', borderTop:'1px solid var(--border)', margin:'8px 0 16px'}} />
       <div className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.14em', textTransform:'uppercase', marginBottom:12}}>MEDICIONES FISICOQUÍMICAS</div>
 
       <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:0, columnGap:20}}>
-        <F id="ph"   label="pH"                value={form.ph}   onChange={v => set('ph', v)}   step="0.01" hint="Rango: 5.0 – 10.0" />
-        <F id="cond" label="Conductividad µS/cm" value={form.cond} onChange={v => set('cond', v)} step="1"    hint="µS/cm" />
-        <F id="sal"  label="Salinidad mS/cm"   value={form.sal}  onChange={v => set('sal', v)}  step="0.001" hint="mS/cm" />
-        <F id="temp" label="Temperatura °C"    value={form.temp} onChange={v => set('temp', v)} step="0.1"   hint="15 – 45 °C" />
-        <F id="std"  label="STD mg/L"          value={form.std}  onChange={v => set('std', v)}  step="1"     hint="mg/L" />
-        <F id="prof" label="Profundidad m"     value={form.prof} onChange={v => set('prof', v)} step="0.1"   hint="metros" />
+        {campo('ph',   'pH',                  { step: '0.01',  hint: 'Rango: 5.0 – 10.0' })}
+        {campo('cond', 'Conductividad µS/cm', { step: '1',     hint: 'µS/cm' })}
+        {campo('sal',  'Salinidad mS/cm',     { step: '0.001', hint: 'Opcional · mS/cm' })}
+        {campo('temp', 'Temperatura °C',      { step: '0.1',   hint: 'Opcional · 15 – 45 °C' })}
+        {campo('std',  'STD mg/L',            { step: '1',     hint: 'Opcional · mg/L' })}
+        {campo('prof', 'Profundidad m',       { step: '0.1',   hint: 'Opcional · metros' })}
       </div>
+
+      {serverError && (
+        <div role="alert" className="mono" style={{marginTop:14, padding:'10px 12px', fontSize:11, color:'#b5403d', background:'rgba(181,64,61,0.05)', border:'1px solid rgba(181,64,61,0.25)', borderRadius:3}}>
+          ⚠ {serverError}
+        </div>
+      )}
     </Modal>
   );
 }
@@ -238,10 +259,10 @@ function PageAdmin() {
   const [page, setPage] = useState(0);
   const [detailPoint, setDetailPoint] = useState(null);
   const [showNewForm, setShowNewForm] = useState(false);
-  const [extraPoints, setExtraPoints] = useState([]);
+  const [rev, setRev] = useState(0);   // sube al registrar un punto para releer GJ.ALL_POINTS
   const PAGE_SIZE = 18;
 
-  const allPoints = useMemo(() => [...extraPoints, ...GJ.ALL_POINTS], [extraPoints]);
+  const allPoints = useMemo(() => GJ.ALL_POINTS, [rev]);
 
   const filtered = useMemo(() => {
     return allPoints.filter(p => {
@@ -259,8 +280,13 @@ function PageAdmin() {
   const pageRows = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
 
+  // El punto ya quedó guardado en Supabase: se agrega a los datos en memoria y
+  // se reconstruye GJ para que el resto de páginas también lo vean.
   function handleSaveNew(point) {
-    setExtraPoints(prev => [point, ...prev]);
+    window.GJ_REAL_POINTS = [point, ...(window.GJ_REAL_POINTS || GJ.ALL_POINTS)];
+    window.buildGJ(window.GJ_REAL_POINTS);
+    setRev(r => r + 1);
+    setPage(0);
     setShowNewForm(false);
     if (window.showToast) window.showToast('Punto ' + point.id + ' registrado · ' + point.muniName, 'success');
   }

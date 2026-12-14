@@ -122,13 +122,30 @@
       const headers = { 'Content-Type': 'application/json' };
       const token = window.GJ_AUTH && window.GJ_AUTH.token();
       if (token) headers['Authorization'] = 'Bearer ' + token;
-      const res = await fetch(API_BASE + path, {
-        method:  'POST',
-        headers,
-        body:    JSON.stringify(body),
-      });
+      let res;
+      try {
+        res = await fetch(API_BASE + path, {
+          method:  'POST',
+          headers,
+          body:    JSON.stringify(body),
+        });
+      } catch (e) {
+        throw new Error('No se pudo conectar con el servidor.');
+      }
       if (res.status === 401 && window.GJ_AUTH) window.GJ_AUTH.logout();
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        // Mensaje del servidor si lo hay (string) o los campos rechazados (422)
+        let msg = res.status === 401 ? 'La sesión venció. Inicie sesión de nuevo.' : `Error del servidor (HTTP ${res.status})`;
+        try {
+          const j = await res.json();
+          if (typeof j.detail === 'string') msg = j.detail;
+          else if (Array.isArray(j.detail)) {
+            msg = 'Datos rechazados por el servidor: ' +
+              j.detail.map(d => (d.loc || []).slice(-1)[0] + ' (' + d.msg + ')').join(', ');
+          }
+        } catch (e) {}
+        throw new Error(msg);
+      }
       return res.json();
     },
 
