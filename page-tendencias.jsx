@@ -1,5 +1,83 @@
 // Página de Análisis de tendencias — comparativa seca vs húmeda
 
+// ── Comparación por municipio: un punto por época, unidos por una línea ──────
+// Usa solo valores medidos (promedios de cada campaña), a diferencia de la curva
+// mensual, que es en su mayor parte estimada.
+function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
+  const movil = useIsMobile();
+  const prom = (lista) => {
+    const v = lista.filter(p => p[variable] != null && p[variable] > 0);
+    return v.length ? v.reduce((a, b) => a + b[variable], 0) / v.length : null;
+  };
+  const filas = GJ.MUNICIPIOS.map(m => {
+    const mp = pts.filter(p => p.muni === m.id);
+    return {
+      id: m.id, name: m.name,
+      seca: prom(mp.filter(p => p.temporada === 'Seca')),
+      hum:  prom(mp.filter(p => p.temporada === 'Húmeda')),
+    };
+  }).filter(f => f.seca != null || f.hum != null)
+    .sort((a, b) => (b.seca ?? b.hum) - (a.seca ?? a.hum));
+  if (!filas.length) return <div className="mono" style={{padding:40, textAlign:'center', fontSize:11, color:'var(--text-3)'}}>SIN MEDICIONES EN ESTA ZONA</div>;
+
+  // Eje con divisiones redondas (1, 2, 2,5 o 5 × 10^n)
+  const vals = filas.flatMap(f => [f.seca, f.hum]).filter(v => v != null);
+  const lo0 = ejes.yMin != null ? Math.min(ejes.yMin, Math.min(...vals)) : Math.min(...vals);
+  const hi0 = ejes.yMax != null ? Math.max(ejes.yMax, Math.max(...vals)) : Math.max(...vals);
+  const bruto = (hi0 - lo0) / (movil ? 4 : 6) || 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const paso = [1, 2, 2.5, 5, 10].map(k => k * mag).find(v => v >= bruto);
+  const lo = Math.floor(lo0 / paso) * paso, hi = Math.ceil(hi0 / paso) * paso;
+  const ticks = [];
+  for (let t = lo; t <= hi + paso / 2; t += paso) ticks.push(+t.toFixed(6));
+  const w = movil ? 360 : 760, fila = 28, padL = movil ? 104 : 130, padR = 16, padT = 8, padB = 26;
+  const h = padT + filas.length * fila + padB;
+  const x = v => padL + (v - lo) / (hi - lo || 1) * (w - padL - padR);
+  const nombre = n => movil ? n.replace('San Juan del Cesar', 'S. Juan del Cesar') : n;
+  const SECA = '#c97a2b', HUM = '#2c5fa6';
+
+  return (
+    <div>
+      <div className="flex between center" style={{marginBottom:8, flexWrap:'wrap', gap:8}}>
+        <div className="legend">
+          <span><span className="sw" style={{background:SECA, borderRadius:'50%'}}/>Época seca</span>
+          <span><span className="sw" style={{background:HUM, borderRadius:'50%'}}/>Época de lluvias</span>
+          {ejes.banda && <span><span className="sw" style={{background:'rgba(46,139,87,0.18)'}}/>{ejes.banda.label}</span>}
+        </div>
+        <div className="mono" style={{fontSize:10, color:'var(--text-3)'}}>{conMu(unit)}</div>
+      </div>
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{display:'block'}} role="img"
+           aria-label={`Promedio por municipio en época seca y de lluvias, en ${unit}`}>
+        {ejes.banda && (
+          <g>
+            <rect x={x(ejes.banda.from)} y={padT} width={x(ejes.banda.to) - x(ejes.banda.from)} height={filas.length * fila} fill="#2e8b57" opacity="0.07" />
+          </g>
+        )}
+        {ticks.map((t, i) => (
+          <g key={i}>
+            <line x1={x(t)} y1={padT} x2={x(t)} y2={padT + filas.length * fila} stroke="#d8d8d8" strokeWidth="0.5" strokeDasharray="2 4" />
+            <text x={x(t)} y={h - 8} textAnchor="middle" fontSize="9" fontFamily="JetBrains Mono, monospace" fill="#6b6b6b">{fmt(t)}</text>
+          </g>
+        ))}
+        {filas.map((f, i) => {
+          const y = padT + i * fila + fila / 2;
+          return (
+            <g key={f.id}>
+              <title>{`${f.name} · seca ${f.seca == null ? 'sin medición' : fmt(f.seca)} · lluvias ${f.hum == null ? 'sin medición' : fmt(f.hum)}`}</title>
+              <text x={padL - 10} y={y + 3.5} textAnchor="end" fontSize="11" fill="#0f0f0f">{nombre(f.name)}</text>
+              {f.seca != null && f.hum != null && (
+                <line x1={x(f.seca)} y1={y} x2={x(f.hum)} y2={y} stroke="#9a9a9a" strokeWidth="2" />
+              )}
+              {f.hum  != null && <circle cx={x(f.hum)}  cy={y} r="5.5" fill={HUM}  stroke="#fff" strokeWidth="1.5" />}
+              {f.seca != null && <circle cx={x(f.seca)} cy={y} r="5.5" fill={SECA} stroke="#fff" strokeWidth="1.5" />}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
 function PageTendencias() {
   const [variable, setVariable] = useState('ph');     // ph | sal | cond | temp
   const [zona, setZona] = useState('Todas');          // Alta | Media | Baja | Todas
@@ -125,32 +203,37 @@ function PageTendencias() {
         <div className="card card-pad">
           <SecTitle title={`${variableMeta.label} · época seca y de lluvias`}
                     right={
-                      <label className="mono" style={{fontSize:10, color:'var(--text-2)', display:'flex', gap:6, alignItems:'center', cursor:'pointer', letterSpacing:'0.06em'}}>
-                        <input type="checkbox" checked={verEstimado} onChange={e => setVerEstimado(e.target.checked)} />
-                        MOSTRAR ESTIMACIÓN MENSUAL
-                      </label>
+                      <Seg options={[{value:'municipios', label:'Por municipio'}, {value:'mensual', label:'Curva mensual'}]}
+                           value={verEstimado ? 'mensual' : 'municipios'}
+                           onChange={v => setVerEstimado(v === 'mensual')} />
                     } />
-          <DualLineChart
-            months={GJ.MONTHS}
-            seriesA={verEstimado ? seriesA : seriesA.map((v, i) => i === MES_SECA ? v : null)}
-            seriesB={verEstimado ? seriesB : seriesB.map((v, i) => i === MES_HUM ? v : null)}
-            labelA="Época seca" labelB="Época de lluvias"
-            unit={variableMeta.unit}
-            realIdx={[MES_SECA, MES_HUM]}
-            yMin={ejes.yMin} yMax={ejes.yMax} banda={ejes.banda} ticks={ejes.ticks}
-            tickFormat={v => {
-              if (variable === 'cond') return v.toLocaleString('es-CO', {maximumFractionDigits:0});
-              if (variable === 'temp') return GJ.fmtNum(v, 1);
-              if (variable === 'sal')  return GJ.fmtNum(v, 2);
-              return GJ.fmtNum(v, 1);
-            }} />
+          {!verEstimado && (
+            <ComparacionMunicipios
+              pts={zonaPts} variable={variable} unit={variableMeta.unit} ejes={ejes}
+              fmt={v => variable === 'cond' ? GJ.fmtMiles(v) : GJ.fmtNum(v)} />
+          )}
+          {verEstimado && (
+            <DualLineChart
+              months={GJ.MONTHS}
+              seriesA={seriesA} seriesB={seriesB}
+              labelA="Época seca" labelB="Época de lluvias"
+              unit={variableMeta.unit}
+              realIdx={[MES_SECA, MES_HUM]}
+              yMin={ejes.yMin} yMax={ejes.yMax} banda={ejes.banda} ticks={ejes.ticks}
+              tickFormat={v => {
+                if (variable === 'cond') return v.toLocaleString('es-CO', {maximumFractionDigits:0});
+                if (variable === 'temp') return GJ.fmtNum(v, 1);
+                if (variable === 'sal')  return GJ.fmtNum(v, 2);
+                return GJ.fmtNum(v, 1);
+              }} />
+          )}
 
           {/* Nota metodológica */}
           <p style={{fontSize:13, color:'var(--text-2)', margin:'12px 0 0', lineHeight:1.5, padding:'10px 12px', background:'var(--surface-2)', border:'1px solid var(--border)', borderRadius:3}}>
             Solo hay mediciones en <b style={{fontWeight:600, color:'var(--text)'}}>febrero</b> (época seca) y <b style={{fontWeight:600, color:'var(--text)'}}>octubre</b> (época de lluvias).
             {verEstimado
-              ? ' Los demás meses son una estimación con factores estacionales, no mediciones.'
-              : ' Activa "Mostrar estimación mensual" para ver una curva aproximada de los demás meses.'}
+              ? ' En la curva mensual, los puntos llenos son esas mediciones; los demás meses son una estimación con factores estacionales.'
+              : ' Cada fila compara el promedio de las dos épocas en un municipio. Un solo punto indica que esa época no tiene medición ahí.'}
           </p>
 
           {/* Valores medidos y diferencia entre épocas */}

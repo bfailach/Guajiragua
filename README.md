@@ -312,7 +312,7 @@ def crear_medicion(...):
 
 ## Limitaciones conocidas
 
-- **Series mensuales estimadas.** Los datos cubren dos campañas: febrero de 2026 (época seca) y octubre de 2025 (época húmeda). La gráfica de tendencias muestra por defecto solo esos dos meses; la opción "Mostrar estimación mensual" completa los meses intermedios con factores estacionales y los dibuja punteados. Las cifras de esa página se calculan solo con los meses medidos.
+- **Series mensuales estimadas.** Los datos cubren dos campañas: febrero de 2026 (época seca) y octubre de 2025 (época húmeda). La gráfica de tendencias muestra por defecto el promedio de cada época en cada municipio, solo con valores medidos. La vista "Curva mensual" completa los meses intermedios con factores estacionales y los dibuja punteados. Las cifras de esa página se calculan solo con los meses medidos.
 - **Épocas no comparables del todo.** Las dos campañas no midieron las mismas fuentes (1.543 mediciones en época seca y 192 en lluvias), por lo que la comparación entre épocas es orientativa. La página lo indica.
 - **Contornos del mapa.** Los límites de los municipios van incluidos en `guajira-municipios.geojson` (extraídos de [TakaraDasein/JSON-Colombia](https://github.com/TakaraDasein/JSON-Colombia), basado en DANE 2018). Si ese archivo falta, el mapa intenta descargar el de todo el país y, si tampoco lo logra, muestra círculos por municipio.
 - **Puntos registrados.** Se pueden crear desde Administración, pero no editar ni desactivar desde la interfaz; eso se hace por ahora en el editor de tablas de Supabase.
