@@ -39,7 +39,6 @@ function TopNav({ page }) {
     <nav className="topnav" aria-label="Secciones">
       <a href={ruta('inicio')} className="brand" aria-label="Guajiragua, inicio">
         <div className="brand-mark">
-          <BrandGlyph />
           <span className="brand-name">GUAJIRAGUA</span>
         </div>
       </a>
@@ -54,18 +53,6 @@ function TopNav({ page }) {
         ))}
       </div>
     </nav>
-  );
-}
-
-function BrandGlyph() {
-  // A water-drop + arid contour mark, deliberately simple
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-      <circle cx="11" cy="11" r="10.2" stroke="#1a1a1a" strokeWidth="0.6" opacity="0.55"/>
-      <path d="M11 4.2 C 8 7.5 6.7 9.5 6.7 11.8 a 4.3 4.3 0 0 0 8.6 0 C 15.3 9.5 14 7.5 11 4.2 Z"
-            fill="#1a1a1a" opacity="0.18" stroke="#1a1a1a" strokeWidth="0.7"/>
-      <line x1="2" y1="11.6" x2="20" y2="11.6" stroke="#555555" strokeWidth="0.5" opacity="0.5" strokeDasharray="0.6 1.2"/>
-    </svg>
   );
 }
 
