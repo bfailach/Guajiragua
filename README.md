@@ -1,15 +1,55 @@
-# Guajiragua
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/marca/guajiragua-logo-oscuro.svg">
+    <img src="docs/marca/guajiragua-logo.svg" alt="Guajiragua" height="56">
+  </picture>
+</p>
 
-Sistema de inteligencia de negocios para el monitoreo de la calidad del agua subterránea en el departamento de La Guajira, Colombia.
+<p align="center"><strong>Calidad del agua subterránea en La Guajira, Colombia</strong></p>
+
+<p align="center">
+  <a href="https://majestic-biscuit-1790f6.netlify.app">Aplicación</a> ·
+  <a href="https://guajiragua.onrender.com/docs">Documentación de la API</a> ·
+  <a href="#instalación-local">Instalación</a> ·
+  <a href="#licencia">Licencia</a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-1d9bb0?style=flat-square" alt="Licencia MIT"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-0f0f0f?style=flat-square" alt="Python 3.10 o superior">
+  <img src="https://img.shields.io/badge/FastAPI-0.115-0f0f0f?style=flat-square" alt="FastAPI 0.115">
+  <img src="https://img.shields.io/badge/React-18-0f0f0f?style=flat-square" alt="React 18">
+  <img src="https://img.shields.io/badge/PostgreSQL-Supabase-0f0f0f?style=flat-square" alt="PostgreSQL en Supabase">
+</p>
+
+![Página de inicio de Guajiragua](docs/capturas/00-inicio.jpg)
+
+Guajiragua es un sistema de inteligencia de negocios para el monitoreo de la calidad del agua subterránea en el departamento de La Guajira, Colombia.
 
 Integra 1.735 mediciones fisicoquímicas de pozos, aljibes y manantiales de 11 municipios en una bodega de datos con modelo estrella. Las expone mediante una API REST y las presenta en un tablero web con mapa, tendencias estacionales, alertas por umbral y generación de reportes. Incluye una página de inicio con información en lenguaje sencillo para los habitantes de La Guajira.
 
 La bodega de datos sigue la metodología de modelado dimensional de Kimball.
 
-- Aplicación: https://majestic-biscuit-1790f6.netlify.app
-- API: https://guajiragua.onrender.com (documentación interactiva en `/docs`)
+## Funcionalidades
 
-![Página de inicio](docs/capturas/00-inicio.jpg)
+- **Consulta para la comunidad.** Estado del agua por municipio y fuentes cercanas según la ubicación del teléfono, con recomendaciones en lenguaje sencillo.
+- **Información fisicoquímica.** Mapa por municipio, indicadores y detalle de pH, conductividad, salinidad, temperatura y sólidos disueltos.
+- **Tendencias.** Comparación entre época seca y época de lluvias por municipio.
+- **Alertas.** Clasificación de cada fuente como `Apta`, `Precaución` o `Crítico` según umbrales documentados.
+- **Reportes.** Generación y descarga en PDF, CSV y XLSX.
+- **Administración.** Registro de nuevos puntos de monitoreo, con inicio de sesión y bloqueo por intentos fallidos.
+- **Funciona sin el servidor.** Si la API no responde, la aplicación usa una copia de los datos incluida en el frontend.
+
+## Capturas
+
+| | |
+|---|---|
+| ![Información fisicoquímica](docs/capturas/01-fisicoquimica.jpg) | ![Análisis de tendencias](docs/capturas/02-tendencias.jpg) |
+| Información fisicoquímica | Análisis de tendencias |
+| ![Centro de alertas](docs/capturas/03-alertas.jpg) | ![Administración](docs/capturas/05-administracion.jpg) |
+| Centro de alertas | Administración de puntos de monitoreo |
+| ![Inicio de sesión](docs/capturas/04-inicio-sesion.jpg) | |
+| Inicio de sesión administrativo | |
 
 ## Contenido
 
@@ -25,7 +65,9 @@ La bodega de datos sigue la metodología de modelado dimensional de Kimball.
 10. [API](#api)
 11. [Autenticación](#autenticación)
 12. [Limitaciones conocidas](#limitaciones-conocidas)
-13. [Capturas](#capturas)
+13. [Contribuir](#contribuir)
+14. [Marca](#marca)
+15. [Licencia](#licencia)
 
 ## Arquitectura
 
@@ -153,6 +195,8 @@ Indicadores usados en los reportes (la interfaz muestra en su lugar los valores 
 ```
 .
 ├── index.html               Punto de entrada del frontend
+├── favicon.svg              Ícono del sitio
+├── apple-touch-icon.png     Ícono para la pantalla de inicio del teléfono
 ├── config.js                URL de la API según el entorno (local o producción)
 ├── api-client.js            Carga de datos, modo sin conexión y sesión administrativa
 ├── real-data.js             Copia estática de las 1.735 mediciones
@@ -191,6 +235,7 @@ Indicadores usados en los reportes (la interfaz muestra en su lugar los valores 
 │   └── etl_guajira.py       Pipeline ETL de referencia (extracción, transformación, carga a Excel)
 └── docs/
     ├── modelo/              Diagrama del modelo estrella (draw.io y HTML)
+    ├── marca/               Logotipo, ícono y vista previa para redes
     └── capturas/
 ```
 
@@ -319,13 +364,23 @@ def crear_medicion(...):
 - **Reportes.** El generador produce y descarga reportes en PDF, CSV y XLSX en el momento. No hay programación, envío por correo ni historial guardado en el servidor: la lista de reportes generados se limita a la sesión actual.
 - **Salinidades inconsistentes.** En cuatro mediciones (GJ-00165, GJ-00200, GJ-01612, GJ-01717) la salinidad es entre 2 y 10 veces mayor que la correspondiente a su conductividad. En GJ-00165 los sólidos disueltos sí corresponden a la conductividad; en las otras tres también son anómalos. Probablemente son errores de registro. Se conservan tal como están en la fuente y las cuatro quedan clasificadas como `Crítico` por salinidad > 4,0 mS/cm.
 
-## Capturas
 
-| | |
-|---|---|
-| ![Información fisicoquímica](docs/capturas/01-fisicoquimica.jpg) | ![Inicio de sesión](docs/capturas/04-inicio-sesion.jpg) |
-| Información fisicoquímica | Inicio de sesión administrativo |
-| ![Análisis de tendencias](docs/capturas/02-tendencias.jpg) | ![Centro de alertas](docs/capturas/03-alertas.jpg) |
-| Análisis de tendencias | Centro de alertas |
-| ![Administración](docs/capturas/05-administracion.jpg) | |
-| Administración de puntos de monitoreo | |
+## Contribuir
+
+Los reportes de errores y las propuestas se reciben como *issues* en GitHub. Para proponer un cambio:
+
+1. Crea una rama a partir de `main`.
+2. Sigue la instalación local y comprueba que el frontend compila con `npm run build`.
+3. Abre un *pull request* que explique qué cambia y por qué. Si cambia la interfaz, incluye una captura.
+
+Los cambios en las reglas de clasificación (`api/calidad.py` y `mock-data.jsx`) deben mantener las dos implementaciones iguales y actualizar la sección [Indicadores y reglas de clasificación](#indicadores-y-reglas-de-clasificación).
+
+## Marca
+
+Los archivos del logotipo están en [`docs/marca`](docs/marca): el ícono, el logotipo horizontal para fondo claro y oscuro, y una imagen de 1280 × 640 para la vista previa del repositorio en redes. El ícono representa una red de puntos de monitoreo; la fila inferior, en turquesa (`#1d9bb0`), es el agua subterránea.
+
+## Licencia
+
+El código se distribuye bajo la [licencia MIT](LICENSE).
+
+Las mediciones provienen del Servicio Geológico Colombiano y Corpoguajira, y los contornos municipales de [TakaraDasein/JSON-Colombia](https://github.com/TakaraDasein/JSON-Colombia), basados en el DANE. Su uso está sujeto a las condiciones de cada fuente.
