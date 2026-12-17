@@ -1169,8 +1169,8 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .ini-cerca h2 { font-size: 24px; }
   .ini-cerca .contorno { opacity: 0.18; }
   .ini-notas { grid-template-columns: 1fr; }
-  .ini-hero-envoltura { background: #0b1218; padding-bottom: 12px; }
-  .muni-panel { position: static; transform: none; width: auto; max-height: none; box-shadow: none; margin: 0 12px; padding: 20px; border: 0; }
+  .ini-hero-envoltura { background: #ffffff; }
+  .muni-panel { position: static; transform: none; width: auto; max-height: none; box-shadow: none; margin: 0; padding: 28px 12px 8px; border: 0; }
   .muni-panel .grande b { font-size: 44px; }
   .page-head h1 { font-size: 28px; }
 }
