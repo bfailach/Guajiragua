@@ -108,6 +108,16 @@ def generales(navegador, capturas):
             comprobar(len(h1.strip()) > 3, f'{nombre} {id_}: tiene título', h1)
             desborde = p.evaluate('document.documentElement.scrollWidth - window.innerWidth')
             comprobar(desborde <= 1, f'{nombre} {id_}: sin desplazamiento horizontal', f'{desborde}px de más')
+            menu = p.locator('.topnav').bounding_box()
+            for item in range(p.locator('.topnav .nav-item').count()):
+                b = p.locator('.topnav .nav-item').nth(item).bounding_box()
+                comprobar(b['y'] >= menu['y'] - 1 and b['y'] + b['height'] <= menu['y'] + menu['height'] + 1,
+                          f'{nombre} {id_}: sección {item} del menú dentro de la barra', (b, menu))
+            if id_ != 'inicio':
+                cabeza = p.locator('.page-head').first.bounding_box()
+                comprobar(cabeza['y'] >= menu['y'] + menu['height'], f'{nombre} {id_}: el menú no tapa el encabezado', (menu, cabeza))
+                raya = p.evaluate("(() => { const a = document.querySelector('.topnav .nav-item.active'); const r = a.getBoundingClientRect(); const s = getComputedStyle(a, '::after'); return r.bottom - parseFloat(s.bottom || 0) })()")
+                comprobar(raya <= menu['y'] + menu['height'] + 1, f'{nombre} {id_}: la raya de la sección activa queda en el menú', raya)
             activo = p.locator('.topnav .nav-item.active').count()
             comprobar(activo == 1, f'{nombre} {id_}: una sección activa en el menú', activo)
             if capturas:
