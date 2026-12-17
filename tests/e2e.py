@@ -221,6 +221,7 @@ def diseno(navegador):
             for o in otros:
                 comprobar(not cruzan(a, o), f'{ancho}×{alto}: {nombres[i]} no tapa texto, leyenda ni panel', (a, o))
         if ancho <= 780:
+            comprobar(abs(hero['height'] - max(alto, 540)) <= 2, f'{ancho}×{alto}: el mapa ocupa toda la pantalla', hero['height'])
             fondo = p.evaluate("getComputedStyle(document.querySelector('.ini-hero-envoltura')).backgroundColor")
             comprobar(fondo not in ('rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)'), f'{ancho}×{alto}: sin franja blanca bajo el mapa', fondo)
             panel = p.locator('.muni-panel').bounding_box()
@@ -244,7 +245,7 @@ def diseno(navegador):
     ir(p, '')
     p.wait_for_timeout(600)
     caja = p.locator('.ini-hero').bounding_box()
-    comprobar(caja['height'] >= 500, 'celular: el mapa del inicio tiene altura suficiente', caja['height'])
+    comprobar(abs(caja['height'] - 844) <= 2, 'celular: el mapa ocupa toda la pantalla', caja['height'])
     titulo = p.locator('.ini-hero h1').bounding_box()
     for i in range(p.locator('.hero-callout').count()):
         b = p.locator('.hero-callout').nth(i).bounding_box()
