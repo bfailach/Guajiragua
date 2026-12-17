@@ -126,6 +126,28 @@ def generales(navegador, capturas):
         comprobar(not reales, f'{nombre}: sin errores de JavaScript', reales[:3])
         ctx.close()
 
+def menu_estable(navegador):
+    for ancho, alto in [(1920, 1032), (1440, 900), (1100, 800), (390, 844)]:
+        print(f'— Menú estable · {ancho}×{alto}')
+        ctx, p, errores, _ = abrir(navegador, ancho, alto, admin=True)
+        posiciones = {}
+        for ruta, id_ in RUTAS:
+            ir(p, ruta)
+            cajas = [p.locator('.topnav .nav-item').nth(i).bounding_box() for i in range(p.locator('.topnav .nav-item').count())]
+            marca = p.locator('.topnav .brand').bounding_box()
+            # Texto visible: en el celular el nombre largo queda oculto a la vista (lo leen los lectores de pantalla)
+            textos = p.evaluate("""[...document.querySelectorAll('.topnav .nav-item')].map(a =>
+                [...a.querySelectorAll('.lbl-largo, .lbl-corto')].filter(s => { const r = s.getBoundingClientRect(); return r.width > 2 && r.height > 2 })
+                .map(s => s.firstChild.textContent).join(' '))""")
+            esperados = ['Inicio', 'Datos', 'Tendencias', 'Alertas', 'Admin'] if ancho <= 780 else ['Inicio', 'Información fisicoquímica', 'Análisis de tendencias', 'Alertas', 'Administración']
+            comprobar(textos == esperados, f'{ancho}×{alto}: cada sección del menú muestra un solo nombre en {id_}', textos)
+            posiciones[id_] = [(round(b['x'], 1), round(b['width'], 1), round(b['y'], 1)) for b in [marca] + cajas]
+        ref = posiciones['inicio']
+        for id_, pos in posiciones.items():
+            comprobar(all(abs(a[0] - b[0]) <= 0.5 and abs(a[1] - b[1]) <= 0.5 and abs(a[2] - b[2]) <= 0.5 for a, b in zip(pos, ref)),
+                      f'{ancho}×{alto}: el menú no se mueve en {id_}', (pos, ref))
+        ctx.close()
+
 def diseno(navegador):
     print('— Inicio')
     ctx, p, errores, peticiones = abrir(navegador, 1440, 900, geo={'latitude': 11.5444, 'longitude': -72.9072})
@@ -221,6 +243,7 @@ def diseno(navegador):
             for o in otros:
                 comprobar(not cruzan(a, o), f'{ancho}×{alto}: {nombres[i]} no tapa texto, leyenda ni panel', (a, o))
         if ancho <= 780:
+            comprobar(abs(hero['height'] - max(alto, 540)) <= 2, f'{ancho}×{alto}: el mapa ocupa toda la pantalla', hero['height'])
             fondo = p.evaluate("getComputedStyle(document.querySelector('.ini-hero-envoltura')).backgroundColor")
             comprobar(fondo not in ('rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)'), f'{ancho}×{alto}: sin franja blanca bajo el mapa', fondo)
             panel = p.locator('.muni-panel').bounding_box()
@@ -244,7 +267,7 @@ def diseno(navegador):
     ir(p, '')
     p.wait_for_timeout(600)
     caja = p.locator('.ini-hero').bounding_box()
-    comprobar(caja['height'] >= 500, 'celular: el mapa del inicio tiene altura suficiente', caja['height'])
+    comprobar(abs(caja['height'] - 844) <= 2, 'celular: el mapa ocupa toda la pantalla', caja['height'])
     titulo = p.locator('.ini-hero h1').bounding_box()
     for i in range(p.locator('.hero-callout').count()):
         b = p.locator('.hero-callout').nth(i).bounding_box()
@@ -324,6 +347,7 @@ def main():
     with sync_playwright() as pw:
         navegador = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'))
         generales(navegador, a.capturas)
+        menu_estable(navegador)
         if not a.solo_generales:
             diseno(navegador)
         navegador.close()
