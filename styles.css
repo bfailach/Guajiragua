@@ -1015,7 +1015,10 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
 .ini-hero {
   position: relative; overflow: hidden; background: #0b1218; color: #ffffff;
   width: 100vw; margin-left: calc(50% - 50vw);
-  aspect-ratio: 1800 / 1353; max-height: 1100px; min-height: 640px;
+  aspect-ratio: 1800 / 1353; min-height: 600px;
+  /* Nunca más alto que la ventana: la leyenda y la atribución de las imágenes
+     quedan siempre visibles sin desplazarse */
+  max-height: min(1100px, 100vh); max-height: min(1100px, 100svh);
 }
 .ini-hero .hero-map { position: absolute; inset: 0; z-index: 0; }
 .ini-hero .hero-map.leaflet-container { background: #0b1218; cursor: default; }
@@ -1023,6 +1026,7 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   background: transparent !important; color: #9aa3a9; font-size: 11px; margin: 0 4.5% 22px 0 !important;
 }
 .ini-hero .leaflet-control-attribution a { color: #9aa3a9; }
+@media (min-width: 781px) { .ini-hero .leaflet-control-attribution { white-space: nowrap; } }
 .ini-hero .hero-sombra {
   position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background:
@@ -1129,7 +1133,7 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .hero-texto { width: 44%; }
 }
 @media (max-width: 780px) {
-  .ini-hero { aspect-ratio: auto; height: 680px; min-height: 0; }
+  .ini-hero { aspect-ratio: auto; height: 680px; height: max(560px, min(680px, 100svh)); min-height: 0; max-height: none; }
   .ini-hero .hero-sombra { background: linear-gradient(180deg, rgba(4,9,13,0.8) 0%, rgba(4,9,13,0.55) 40%, rgba(4,9,13,0) 62%); }
   .hero-texto { left: 16px; right: 16px; top: 124px; width: auto; gap: 12px; }
   .hero-small { display: none; }

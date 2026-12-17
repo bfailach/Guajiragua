@@ -165,6 +165,18 @@ def diseno(navegador):
     comprobar(not errores_reales(errores), 'inicio: sin errores', errores_reales(errores)[:3])
     ctx.close()
 
+    print('— Inicio: leyenda y atribución visibles sin desplazarse')
+    for ancho, alto in [(1920, 1032), (1440, 900), (1280, 720), (390, 844), (375, 667)]:
+        ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        ir(p, '')
+        p.wait_for_timeout(500)
+        for sel, nombre in [('.hero-leyenda', 'leyenda'), ('.ini-hero .leaflet-control-attribution', 'atribución')]:
+            b = p.locator(sel).bounding_box()
+            comprobar(b and b['y'] >= 0 and b['y'] + b['height'] <= alto and b['x'] + b['width'] <= ancho,
+                      f'{ancho}×{alto}: {nombre} visible en la primera pantalla', b)
+        comprobar('Esri' in p.inner_text('.ini-hero .leaflet-control-attribution'), f'{ancho}×{alto}: atribución completa')
+        ctx.close()
+
     print('— Inicio en celular')
     ctx, p, errores, _ = abrir(navegador, 390, 844)
     ir(p, '')
