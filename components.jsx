@@ -39,6 +39,13 @@ function TopNav({ page }) {
     <nav className="topnav" aria-label="Secciones">
       <a href={ruta('inicio')} className="brand" aria-label="Guajiragua, inicio">
         <div className="brand-mark">
+          <svg className="brand-icon" viewBox="0 0 60 60" aria-hidden="true" focusable="false">
+            <rect width="60" height="60" rx="6" fill="#0f0f0f" />
+            {[0, 1, 2].map(f => [0, 1, 2].map(c => (
+              <rect key={f + '-' + c} x={11 + c * 14} y={11 + f * 14} width="10" height="10" rx="2"
+                    fill={f === 2 ? '#1d9bb0' : '#fff'} />
+            )))}
+          </svg>
           <span className="brand-name">GUAJIRAGUA</span>
         </div>
       </a>

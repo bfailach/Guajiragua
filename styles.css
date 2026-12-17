@@ -117,6 +117,7 @@ a.brand { text-decoration: none; color: inherit; }
   align-items: center;
   gap: 10px;
 }
+.brand-icon { width: 24px; height: 24px; flex: none; display: block; }
 .brand-name {
   font-weight: 600;
   letter-spacing: 0.18em;

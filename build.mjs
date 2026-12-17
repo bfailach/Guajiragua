@@ -85,6 +85,7 @@ const cssFile = escribir('styles', 'css', css.code);
 
 // 4b. Contornos de los municipios de La Guajira (los pide el mapa por su nombre)
 copyFileSync('guajira-municipios.geojson', join(OUT, 'guajira-municipios.geojson'));
+for (const f of ['favicon.svg', 'apple-touch-icon.png']) copyFileSync(f, join(OUT, f));
 
 // 5. index.html de producción
 let out = html;
