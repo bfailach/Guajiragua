@@ -1252,3 +1252,8 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
 @media (min-width: 781px) and (max-width: 1200px) {
   :root { --borde: 32px; }
 }
+
+/* Con zoom fraccionario, los mosaicos del mapa quedan en posiciones de medio
+   píxel y entre ellos se veían rendijas del fondo (líneas finas en el mar).
+   Este modo de mezcla las tapa en Chrome; es la misma corrección de Leaflet 2. */
+.leaflet-container img.leaflet-tile { mix-blend-mode: plus-lighter; }
