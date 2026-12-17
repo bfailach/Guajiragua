@@ -47,8 +47,8 @@ function TopNav({ page, sobreHero }) {
           <a key={n.id} href={ruta(n.id)}
              className={'nav-item' + (page === n.id ? ' active' : '')}
              aria-current={page === n.id ? 'page' : undefined}>
-            <span className="lbl-largo">{n.label}</span>
-            <span className="lbl-corto" aria-hidden="true">{n.corto}</span>
+            <span className="lbl-largo" data-texto={n.label}>{n.label}</span>
+            <span className="lbl-corto" aria-hidden="true" data-texto={n.corto}>{n.corto}</span>
           </a>
         ))}
       </div>
