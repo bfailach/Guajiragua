@@ -5,8 +5,8 @@
 // fuentes cercanas, y qué hacer según el estado. Usa la misma regla de
 // clasificación que el resto del sistema (GJ.clasificarEstado / api/calidad.py).
 
-const INI_COLOR = { 'Apta': '#2e8b57', 'Precaución': '#c97a2b', 'Crítico': '#b5403d' };
-const INI_TXT   = { 'Apta': '#1d6b3f', 'Precaución': '#8a5118', 'Crítico': '#9a2f2c' };
+const INI_COLOR = { 'Apta': '#2E7D4F', 'Precaución': '#D9822B', 'Crítico': '#C0392B' };
+const INI_TXT   = { 'Apta': '#1F6B40', 'Precaución': '#A85A12', 'Crítico': '#A8281C' };
 const INI_SIMPLE = {
   'Apta':       'Sin problemas detectados',
   'Precaución': 'Usar con cuidado',
@@ -92,45 +92,6 @@ function EstadoTag({ estado }) {
   );
 }
 
-function ResumenMunicipio({ muniId }) {
-  const fuentes = fuentesActuales().filter(p => p.muni === muniId);
-  const muni = GJ.MUNICIPIOS.find(m => m.id === muniId);
-  const n = fuentes.length;
-  const c = { 'Apta': 0, 'Precaución': 0, 'Crítico': 0 };
-  fuentes.forEach(p => { c[p.estado]++; });
-  const pct = iniPct([c['Apta'], c['Precaución'], c['Crítico']], n);
-  const k = x => Math.max(1, Math.round(10 * x / Math.max(n, 1)));
-
-  let frase;
-  if (c['Crítico'] / n >= 0.25) frase = `${k(c['Crítico'])} de cada 10 fuentes de ${muni.name} no son aptas para beber.`;
-  else if ((c['Crítico'] + c['Precaución']) / n >= 0.35) frase = `En ${muni.name}, ${k(c['Crítico'] + c['Precaución'])} de cada 10 fuentes requieren cuidado o no son aptas para beber.`;
-  else frase = `En ${muni.name}, ${k(c['Apta'])} de cada 10 fuentes no muestran problemas.`;
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <div style={{ fontSize: 22, fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1.3, color: 'var(--text)' }}>{frase}</div>
-        <div className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 8 }}>
-          {n.toLocaleString('es-CO')} FUENTES REVISADAS · MEDICIÓN DE {iniMesAnio(iniUltima(fuentes)).toUpperCase()}
-        </div>
-      </div>
-      <StackBar apta={c['Apta']} precaucion={c['Precaución']} critico={c['Crítico']} height={14} />
-      <div style={{ display: 'grid', gap: 10 }}>
-        {['Apta', 'Precaución', 'Crítico'].map((e, i) => (
-          <div key={e} style={{ display: 'grid', gridTemplateColumns: '1fr auto 52px', alignItems: 'center', gap: 12, paddingBottom: 10, borderBottom: i < 2 ? '1px solid var(--border)' : 'none' }}>
-            <EstadoTag estado={e} />
-            <span className="tabular" style={{ fontSize: 15, fontWeight: 500 }}>{c[e].toLocaleString('es-CO')}</span>
-            <span className="mono tabular" style={{ fontSize: 11, color: 'var(--text-3)', textAlign: 'right' }}>{pct[i]} %</span>
-          </div>
-        ))}
-      </div>
-      <p style={{ margin: 0, fontSize: 14, color: 'var(--text-2)', lineHeight: 1.5 }}>
-        Cada fuente es distinta: una puede estar bien y la de al lado no. Busca la que usas en "Fuentes cerca de ti".
-      </p>
-    </div>
-  );
-}
-
 function DetalleFuente({ p, km, onClose }) {
   const phNormal = p.ph >= GJ.UMBRALES.precaucion.phMin && p.ph <= GJ.UMBRALES.precaucion.phMax;
   return (
@@ -147,7 +108,7 @@ function DetalleFuente({ p, km, onClose }) {
             {INI_USOS[p.estado].map(([uso, resp]) => (
               <div key={uso} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '9px 0', borderBottom: '1px solid var(--border)', fontSize: 14 }}>
                 <span style={{ color: 'var(--text-2)' }}>{uso}</span>
-                <b style={{ fontWeight: 500, textAlign: 'right', color: resp === 'No' ? '#9a2f2c' : 'var(--text)' }}>{resp}</b>
+                <b style={{ fontWeight: 500, textAlign: 'right', color: resp === 'No' ? '#A8281C' : 'var(--text)' }}>{resp}</b>
               </div>
             ))}
           </div>
@@ -174,6 +135,194 @@ function DetalleFuente({ p, km, onClose }) {
   );
 }
 
+// ── Resumen por municipio (medición más reciente de cada fuente) ─────────────
+// Las etiquetas del mapa se colocan a cierta distancia del punto del municipio,
+// en % del ancho y alto del mapa, para que no se tapen entre sí.
+const INI_ETIQ = {
+  URI: [0, -7.2], RIO: [-13.7, 0.7], ALB: [12.8, 4.2], SJC: [-14, 1.3], MAI: [11.1, -1.7],
+  MAN: [7.5, -5.1], HAT: [-15.8, 0.5], FON: [5.2, 1.5], DIB: [0, -2.8], BAR: [5.2, -0.8], DIS: [-5.9, 0],
+};
+const INI_LIMITES = [[10.38, -73.68], [12.46, -71.10]];
+const INI_ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+// Color del municipio según la parte de sus fuentes sin problemas
+const iniNivel = pct => pct >= 70 ? 'Apta' : pct >= 45 ? 'Precaución' : 'Crítico';
+
+function resumenMunicipios() {
+  const por = {};
+  fuentesActuales().forEach(p => {
+    const r = por[p.muni] || (por[p.muni] = { id: p.muni, name: p.muniName, n: 0, a: 0, w: 0, c: 0, lat: 0, lon: 0, ultima: '' });
+    r.n++; r.lat += p.lat; r.lon += p.lon;
+    if (p.estado === 'Apta') r.a++; else if (p.estado === 'Precaución') r.w++; else r.c++;
+    if (p.fecha > r.ultima) r.ultima = p.fecha;
+  });
+  return Object.values(por)
+    .map(r => ({ ...r, lat: r.lat / r.n, lon: r.lon / r.n, pct: Math.round(100 * r.a / r.n) }))
+    .sort((x, y) => y.n - x.n);
+}
+
+// Bordes compartidos entre municipios (sin la costa, que en el contorno
+// simplificado no coincide con la imagen satelital)
+function bordesInternos(features) {
+  const cuenta = new Map();
+  const clave = (a, b) => { const k1 = a.join(','), k2 = b.join(','); return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1; };
+  const anillos = [];
+  features.forEach(f => {
+    const g = f.geometry || {};
+    const polis = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    polis.forEach(pl => pl.forEach(r => anillos.push(r)));
+  });
+  anillos.forEach(r => { for (let i = 1; i < r.length; i++) { const k = clave(r[i - 1], r[i]); cuenta.set(k, (cuenta.get(k) || 0) + 1); } });
+  const tramos = [];
+  anillos.forEach(r => { for (let i = 1; i < r.length; i++) { if (cuenta.get(clave(r[i - 1], r[i])) > 1) tramos.push([[r[i - 1][1], r[i - 1][0]], [r[i][1], r[i][0]]]); } });
+  return { anillos, tramos };
+}
+
+function HeroMapa({ munis, sel, onSel, total, ultima }) {
+  const cajaRef = useRef(null);
+  const mapaRef = useRef(null);
+  const [pos, setPos] = useState(null);
+
+  useEffect(() => {
+    const caja = cajaRef.current;
+    let map = null, vivo = true;
+    const esMovil = () => caja.clientWidth <= 780;
+    // Sin Leaflet (sin conexión), las etiquetas se ubican con una proyección simple
+    const lineal = (m, w, h) => ({ x: (m.lon + 74.3) / 3.8 * w, y: (12.95 - m.lat) / 2.8 * h });
+    const proyectar = () => {
+      if (!vivo) return;
+      const w = caja.clientWidth, h = caja.clientHeight, pts = {};
+      munis.forEach(m => { const p = map ? map.latLngToContainerPoint([m.lat, m.lon]) : lineal(m, w, h); pts[m.id] = [p.x, p.y]; });
+      setPos({ w, h, pts });
+    };
+    const encuadrar = () => {
+      if (!map) return;
+      const w = caja.clientWidth, h = caja.clientHeight;
+      const margen = esMovil()
+        ? { paddingTopLeft: [24, Math.round(h * 0.42)], paddingBottomRight: [24, 70] }
+        : { paddingTopLeft: [Math.round(w * 0.17), Math.round(h * 0.18)], paddingBottomRight: [Math.round(w * 0.16), Math.round(h * 0.08)] };
+      map.invalidateSize(false);
+      map.fitBounds(INI_LIMITES, { ...margen, animate: false });
+    };
+    if (window.L) {
+      map = L.map(mapaRef.current, {
+        zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+        boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0, inertia: false,
+      });
+      map.attributionControl.setPrefix(false);
+      L.tileLayer(INI_ESRI, { attribution: 'Imágenes: Esri, Maxar, Earthstar Geographics · límites municipales DANE 2018', maxZoom: 18 }).addTo(map);
+      encuadrar();
+      map.on('zoomend moveend', proyectar);
+      fetchFirst(GEOJSON_URLS).then(r => {
+        if (!vivo || !r) return;
+        const feats = (r.data.features || []).filter(isGuajira);
+        if (!feats.length) return;
+        const { anillos, tramos } = bordesInternos(feats);
+        const mundo = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
+        L.polygon([mundo, ...anillos.map(a => a.map(([lo, la]) => [la, lo]))],
+                  { stroke: false, fillColor: '#04090d', fillOpacity: 0.42, interactive: false }).addTo(map);
+        L.polyline(tramos, { color: '#ffffff', weight: 0.8, opacity: 0.45, interactive: false }).addTo(map);
+      });
+    }
+    proyectar();
+    const ro = new ResizeObserver(() => { encuadrar(); proyectar(); });
+    ro.observe(caja);
+    return () => { vivo = false; ro.disconnect(); if (map) map.remove(); };
+  }, []);
+
+  const etiquetas = pos ? munis.map(m => {
+    const [x, y] = pos.pts[m.id] || [0, 0];
+    const d = INI_ETIQ[m.id] || [0, -4];
+    const grande = m.n >= 100;
+    const mitad = grande ? (pos.w <= 780 ? 32 : 85) : 40;
+    const lx = Math.max(mitad + 8, Math.min(pos.w - mitad - 8, x + d[0] / 100 * pos.w));
+    const ly = Math.max(20, Math.min(pos.h - 20, y + d[1] / 100 * pos.h));
+    return { ...m, x, y, lx, ly, grande };
+  }) : [];
+
+  return (
+    <section className="ini-hero" ref={cajaRef} aria-label="Mapa de La Guajira con el estado del agua por municipio">
+      <div className="hero-map" ref={mapaRef} aria-hidden="true" />
+      <div className="hero-sombra" />
+      <div className="hero-capa">
+        <div className="hero-texto">
+          <div className="eyebrow">CALIDAD DEL AGUA SUBTERRÁNEA — LA GUAJIRA</div>
+          <h1>Guajiragua</h1>
+          <p>El estado del agua de los pozos, aljibes y manantiales de La Guajira, municipio por municipio.</p>
+          <div className="hero-datos">
+            <div><b>{total.toLocaleString('es-CO')}</b><span>fuentes medidas</span></div>
+            <div><b>{munis.length}</b><span>municipios</span></div>
+            <div><b>{ultima ? ultima.slice(5, 7) + '/' + ultima.slice(0, 4) : '—'}</b><span>última medición</span></div>
+          </div>
+        </div>
+        {pos && (
+          <svg className="hero-lineas" viewBox={`0 0 ${pos.w} ${pos.h}`} aria-hidden="true">
+            {etiquetas.filter(e => e.grande).map(e => (
+              <line key={e.id} x1={e.x} y1={e.y} x2={e.lx} y2={e.ly} stroke="rgba(255,255,255,0.55)" strokeWidth="1" />
+            ))}
+          </svg>
+        )}
+        {etiquetas.map(e => (
+          <span key={'p' + e.id} className="hero-punto" style={{ left: e.x, top: e.y, background: INI_COLOR[iniNivel(e.pct)] }} />
+        ))}
+        {etiquetas.map(e => e.grande ? (
+          <button key={e.id} type="button" className={'hero-callout' + (sel === e.id ? ' sel' : '')}
+                  style={{ left: e.lx, top: e.ly }} aria-pressed={sel === e.id} onClick={() => onSel(e.id)}
+                  aria-label={`${e.name}: ${e.pct} % de ${e.n} fuentes sin problemas detectados`}>
+            <span className="sw" style={{ background: INI_COLOR[iniNivel(e.pct)] }} />
+            <b>{e.name}</b>
+            <span className="pct">{e.pct}%</span>
+          </button>
+        ) : (
+          <button key={e.id} type="button" className={'hero-small' + (sel === e.id ? ' sel' : '')}
+                  style={{ left: e.lx, top: e.ly }} aria-pressed={sel === e.id} onClick={() => onSel(e.id)}
+                  aria-label={`${e.name}: ${e.pct} % de ${e.n} fuentes sin problemas detectados`}>
+            {e.name}
+          </button>
+        ))}
+        <div className="hero-leyenda">
+          <div className="etq">Fuentes sin problemas detectados</div>
+          <div>
+            <span><i style={{ background: INI_COLOR['Apta'] }} />70 % o más</span>
+            <span><i style={{ background: INI_COLOR['Precaución'] }} />45–69 %</span>
+            <span><i style={{ background: INI_COLOR['Crítico'] }} />menos de 45 %</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PanelMunicipio({ m }) {
+  const k = x => Math.max(1, Math.round(10 * x / Math.max(m.n, 1)));
+  let frase;
+  if (m.c / m.n >= 0.25) frase = `${k(m.c)} de cada 10 fuentes de ${m.name} no son aptas para beber.`;
+  else if ((m.c + m.w) / m.n >= 0.35) frase = `En ${m.name}, ${k(m.c + m.w)} de cada 10 fuentes requieren cuidado o no son aptas para beber.`;
+  else frase = `En ${m.name}, ${k(m.a)} de cada 10 fuentes no muestran problemas.`;
+  const nivel = iniNivel(m.pct);
+  return (
+    <aside className="muni-panel" aria-live="polite">
+      <div>
+        <div className="etq">Municipio seleccionado</div>
+        <h3>{m.name}</h3>
+      </div>
+      <div className="grande"><b style={{ color: INI_TXT[nivel] }}>{m.pct}%</b><span>sin problemas detectados</span></div>
+      <p className="frase">{frase}</p>
+      <dl>
+        {[['Apta', m.a], ['Precaución', m.w], ['Crítico', m.c]].map(([e, v]) => (
+          <div key={e}><dt><span className="cuadro" style={{ background: INI_COLOR[e] }} />{INI_SIMPLE[e]}</dt><dd>{v.toLocaleString('es-CO')}</dd></div>
+        ))}
+      </dl>
+      <div style={{ fontSize: 13, color: 'var(--text-3)' }}>
+        {m.n.toLocaleString('es-CO')} fuentes medidas · medición de {iniMesAnio(m.ultima)}. Cada fuente es distinta: una puede estar bien y la de al lado no.
+      </div>
+      <button type="button" className="btn-negro" style={{ justifyContent: 'space-between' }}
+              onClick={() => { const el = document.getElementById('cerca'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
+        Buscar fuentes cerca de mí <span aria-hidden="true">↓</span>
+      </button>
+    </aside>
+  );
+}
+
 function FuentesCercanas() {
   const [pos, setPos] = useState(() => { try { return JSON.parse(sessionStorage.getItem('gj_pos') || 'null'); } catch (e) { return null; } });
   const [estado, setEstado] = useState('inicial');   // inicial | pidiendo | negada | no-disponible
@@ -187,7 +336,7 @@ function FuentesCercanas() {
       r => {
         const p = { lat: r.coords.latitude, lon: r.coords.longitude };
         try { sessionStorage.setItem('gj_pos', JSON.stringify(p)); } catch (e) {}
-        setPos(p); setEstado('inicial');
+        setPos(p); setEstado('inicial'); setLimite(6);
       },
       () => setEstado('negada'),
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }
@@ -201,145 +350,186 @@ function FuentesCercanas() {
   const aptaCercana = cercanas.find(x => x.p.estado === 'Apta');
 
   return (
-    <div id="fuentes-cerca" className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14, scrollMarginTop: 120 }}>
-      <SecTitle title="Fuentes cerca de ti" sub={pos ? 'ORDENADAS POR DISTANCIA' : null}
-                right={pos && <button className="btn-ghost" style={{ padding: '6px 12px', fontSize: 12 }} onClick={ubicar}>Actualizar ubicación</button>} />
-
-      {!pos && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
-          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: 'var(--text-2)' }}>
-            Usa la ubicación de tu teléfono para ver el estado de los pozos, aljibes y manantiales más cercanos. Tu ubicación no se guarda ni se envía a ningún servidor.
-          </p>
-          <button className="btn-primary" onClick={ubicar} disabled={estado === 'pidiendo'} style={{ minHeight: 44 }}>
-            {estado === 'pidiendo' ? 'Buscando tu ubicación…' : 'Usar mi ubicación'}
-          </button>
+    <section id="cerca" className="ini-cerca" aria-labelledby="h-cerca" style={{ scrollMarginTop: 24 }}>
+      <img className="contorno" src="guajira-contorno.png" alt="" aria-hidden="true" />
+      <div className="banda">
+        <div className="texto">
+          <div className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', color: 'var(--text-3)' }}>02 — CERCA DE TI</div>
+          <h2 id="h-cerca">¿Qué fuentes hay cerca de tu casa?</h2>
+          <p>Usamos la ubicación de tu teléfono solo para buscar las fuentes más cercanas. No la guardamos ni la enviamos a ningún servidor.</p>
           {(estado === 'negada' || estado === 'no-disponible') && (
-            <p role="alert" style={{ margin: 0, fontSize: 13, color: '#8a5118', lineHeight: 1.5 }}>
-              No pudimos saber dónde estás. Puedes permitir la ubicación en tu teléfono o consultar tu municipio.
-            </p>
+            <p role="alert" style={{ color: 'var(--prec-txt)' }}>No pudimos saber dónde estás. Puedes permitir la ubicación en tu teléfono o consultar tu municipio.</p>
           )}
         </div>
-      )}
+        <button type="button" className="btn-negro" onClick={ubicar} disabled={estado === 'pidiendo'}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="8" /><path d="M12 1v3M12 20v3M1 12h3M20 12h3" /></svg>
+          {estado === 'pidiendo' ? 'Buscando tu ubicación…' : pos ? 'Actualizar mi ubicación' : 'Usar mi ubicación'}
+        </button>
+      </div>
 
       {pos && (
-        <>
+        <div className="lista">
+          <div className="mono" style={{ fontSize: 12, color: 'var(--text-3)', letterSpacing: '0.08em', padding: '14px 0 6px' }}>ORDENADAS POR DISTANCIA</div>
           {cercanas[0] && cercanas[0].km > 25 && (
-            <p style={{ margin: 0, fontSize: 13, color: '#8a5118' }}>
+            <p style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--prec-txt)' }}>
               Estás a {iniFmtKm(cercanas[0].km)} de la fuente medida más cercana. Es posible que tu zona no tenga mediciones.
             </p>
           )}
           {aptaCercana && (
-            <div style={{ fontSize: 14, padding: '10px 12px', background: 'rgba(46,139,87,0.08)', border: '1px solid rgba(46,139,87,0.30)', borderRadius: 3, color: '#1d6b3f' }}>
+            <p style={{ margin: '0 0 10px', fontSize: 14, padding: '10px 12px', background: 'var(--apta-bg)', color: 'var(--apta-txt)' }}>
               La fuente sin problemas más cercana está a <b style={{ fontWeight: 600 }}>{iniFmtKm(aptaCercana.km)}</b>.
-            </div>
+            </p>
           )}
           <div>
-            {cercanas.slice(0, limite).map(({ p, km }, i) => (
-              <button key={p.id} onClick={() => setDetalle({ p, km })}
-                      style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, padding: '10px 0', background: 'none', border: 'none', borderTop: i ? '1px solid var(--border)' : 'none', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
+            {cercanas.slice(0, limite).map(({ p, km }) => (
+              <button key={p.id} type="button" className="cercana" onClick={() => setDetalle({ p, km })}>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: 15, fontWeight: 500 }}>{p.tipo} · a {iniFmtKm(km)}</span>
+                  <span style={{ fontSize: 15, fontWeight: 500 }}>{p.tipo} · a {iniFmtKm(km)} <span className="mono" style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400 }}>{p.id}</span></span>
                   <EstadoTag estado={p.estado} />
                 </span>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--text-3)' }}>VER ›</span>
+                <span className="mono ver" style={{ fontSize: 12, color: 'var(--text-3)' }}>VER ›</span>
               </button>
             ))}
           </div>
           {cercanas.length > limite && (
-            <button className="btn-ghost" style={{ alignSelf: 'flex-start', minHeight: 40 }} onClick={() => setLimite(limite + 6)}>Mostrar más</button>
+            <button type="button" className="btn-borde" style={{ marginTop: 12 }} onClick={() => setLimite(limite + 6)}>Mostrar más</button>
           )}
-        </>
+        </div>
       )}
 
       {detalle && <DetalleFuente p={detalle.p} km={detalle.km} onClose={() => setDetalle(null)} />}
-    </div>
+    </section>
   );
 }
 
 // ── Página ───────────────────────────────────────────────────────────────────
-function PageInicio({ setPage }) {
+function PageInicio() {
   const fuentes = fuentesActuales();
-  const conteo = {};
-  fuentes.forEach(p => { conteo[p.muni] = (conteo[p.muni] || 0) + 1; });
-  const munis = GJ.MUNICIPIOS.filter(m => conteo[m.id]).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const munis = useMemo(resumenMunicipios, [fuentes]);
   const [muni, setMuni] = useState(() => {
-    try { const g = localStorage.getItem('gj_muni'); if (g && conteo[g]) return g; } catch (e) {}
-    return 'URI';
+    try { const g = localStorage.getItem('gj_muni'); if (g && munis.some(m => m.id === g)) return g; } catch (e) {}
+    return munis.some(m => m.id === 'URI') ? 'URI' : (munis[0] && munis[0].id);
   });
   function elegir(id) { setMuni(id); try { localStorage.setItem('gj_muni', id); } catch (e) {} }
+  const sel = munis.find(m => m.id === muni) || munis[0];
+  const ultima = iniUltima(fuentes);
+  const USOS = ['Beber', 'Cocinar', 'Teteros de bebé', 'Bañarse y lavar'];
+  const colorUso = r => r === 'No' ? 'var(--crit-txt)' : r.startsWith('Mejor') ? 'var(--prec-txt)' : 'var(--text)';
 
   return (
     <>
-      <PageHead crumb="GUAJIRAGUA · INFORMACIÓN PARA LA COMUNIDAD"
-                title="¿Cómo está el agua de tu fuente?"
-                right={<>Fuentes revisadas <b>{fuentes.length.toLocaleString('es-CO')}</b><br />Última medición <b>{iniMesAnio(iniUltima(fuentes))}</b></>} />
+      <HeroMapa munis={munis} sel={muni} onSel={elegir} total={fuentes.length} ultima={ultima} />
 
-      <p style={{ margin: '-12px 0 24px', fontSize: 16, lineHeight: 1.55, color: 'var(--text-2)', maxWidth: 760 }}>
-        Resultados de las mediciones hechas en pozos, aljibes y manantiales de La Guajira. Consulta tu municipio o las fuentes cercanas a ti y mira qué hacer con el agua según su estado.
-      </p>
-
-      {/* En el celular, "Fuentes cerca de ti" queda debajo del resumen del municipio */}
-      <button className="btn-primary solo-movil" style={{ minHeight: 44, width: '100%', margin: '-8px 0 16px' }}
-              onClick={() => { const el = document.getElementById('fuentes-cerca'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
-        Ver fuentes cerca de mí ↓
-      </button>
-
-      <div className="grid" style={{ gridTemplateColumns: '1.6fr 1fr', gap: 16, marginBottom: 16 }}>
-        <div className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <SecTitle title="Consulta tu municipio" />
-          <div className="chip-row" role="group" aria-label="Municipio">
-            {munis.map(m => <Chip key={m.id} active={muni === m.id} onClick={() => elegir(m.id)}>{m.name}</Chip>)}
+      <div className="ini-main">
+        <section aria-labelledby="h-mun">
+          <div className="ini-sec-head">
+            <div>
+              <div className="num">01 — MUNICIPIOS</div>
+              <h2 id="h-mun">El agua, municipio por municipio</h2>
+            </div>
+            <div className="nota">Medición más reciente de cada fuente · {iniMesAnio(ultima)}</div>
           </div>
-          <ResumenMunicipio muniId={muni} />
-        </div>
+          <div className="ini-municipios">
+            <div className="tabla-caja">
+              <table className="muni-tabla">
+                <thead>
+                  <tr>
+                    <th scope="col" style={{ width: '30%' }}>Municipio</th>
+                    <th scope="col" className="der" style={{ width: '14%' }}>Fuentes</th>
+                    <th scope="col" style={{ width: '36%' }}>Distribución</th>
+                    <th scope="col" className="der" style={{ width: '20%', whiteSpace: 'nowrap' }}>Sin problemas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {munis.map(m => (
+                    <tr key={m.id} data-sel={m.id === muni ? 'true' : 'false'}>
+                      <th scope="row"><button type="button" aria-pressed={m.id === muni} onClick={() => elegir(m.id)}>{m.name}</button></th>
+                      <td className="der mono" style={{ color: 'var(--text-2)' }}>{m.n.toLocaleString('es-CO')}</td>
+                      <td>
+                        <div className="barra-estado" role="img" aria-label={`${m.a} sin problemas, ${m.w} usar con cuidado, ${m.c} no aptas`}>
+                          <span style={{ width: 100 * m.a / m.n + '%', background: INI_COLOR['Apta'] }} />
+                          <span style={{ width: 100 * m.w / m.n + '%', background: INI_COLOR['Precaución'] }} />
+                          <span style={{ width: 100 * m.c / m.n + '%', background: INI_COLOR['Crítico'] }} />
+                        </div>
+                      </td>
+                      <td className="der mono" style={{ fontWeight: 500, color: INI_TXT[iniNivel(m.pct)] }}>{m.pct} %</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {sel && <PanelMunicipio m={sel} />}
+          </div>
+        </section>
+
         <FuentesCercanas />
-      </div>
 
-      <SecTitle title="Qué significa cada estado y qué hacer" />
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, margin: '12px 0 16px' }}>
-        {['Apta', 'Precaución', 'Crítico'].map(e => (
-          <div key={e} className="card card-pad" style={{ borderTop: `3px solid ${INI_COLOR[e]}`, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <section id="que-hacer" aria-labelledby="h-qh">
+          <div className="ini-sec-head">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-                <span style={{ fontSize: 17, fontWeight: 600, color: INI_TXT[e] }}>{INI_SIMPLE[e]}</span>
-                <StatusPill estado={e} />
-              </div>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--text-2)' }}>{INI_DESC[e]}</p>
+              <div className="num">03 — QUÉ HACER CON EL AGUA</div>
+              <h2 id="h-qh">Según el estado de tu fuente</h2>
             </div>
-            <div>
-              {INI_USOS[e].map(([uso, resp]) => (
-                <div key={uso} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderTop: '1px solid var(--border)', fontSize: 14 }}>
-                  <span style={{ color: 'var(--text-2)' }}>{uso}</span>
-                  <b style={{ fontWeight: 500, textAlign: 'right', color: resp === 'No' ? '#9a2f2c' : 'var(--text)' }}>{resp}</b>
-                </div>
-              ))}
-            </div>
-            {e === 'Crítico' && <p style={{ margin: 0, fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>Hervirla no le quita la sal: al hervir, queda todavía más salada.</p>}
           </div>
-        ))}
-      </div>
+          <div className="usos-tabla-caja" style={{ overflowX: 'auto', borderTop: '2px solid #111111' }}>
+            <table className="tabla-usos">
+              <thead>
+                <tr>
+                  <th scope="col" style={{ width: '19%', fontSize: 12, fontWeight: 500, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Uso</th>
+                  {['Apta', 'Precaución', 'Crítico'].map(e => (
+                    <th key={e} scope="col" style={{ width: '27%' }}>
+                      <span className="tit"><span className="cuadro" style={{ background: INI_COLOR[e] }} />{INI_SIMPLE[e]}</span>
+                      <span className="desc">{INI_DESC[e]}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {USOS.map((uso, i) => (
+                  <tr key={uso}>
+                    <th scope="row" style={{ fontWeight: 500 }}>{uso}</th>
+                    {['Apta', 'Precaución', 'Crítico'].map(e => {
+                      const r = INI_USOS[e][i][1];
+                      return <td key={e} style={{ color: colorUso(r), fontWeight: r === 'No' ? 600 : 400 }}>{r}</td>;
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="usos-movil">
+            {['Apta', 'Precaución', 'Crítico'].map(e => (
+              <div key={e}>
+                <h3><span className="cuadro" style={{ background: INI_COLOR[e] }} />{INI_SIMPLE[e]}</h3>
+                <p>{INI_DESC[e]}</p>
+                <dl>
+                  {INI_USOS[e].map(([uso, r]) => (
+                    <div key={uso}><dt style={{ color: 'var(--text-2)' }}>{uso}</dt><dd style={{ color: colorUso(r), fontWeight: r === 'No' ? 600 : 500 }}>{r}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+          <p style={{ margin: '14px 0 0', fontSize: 14, color: 'var(--text-2)' }}>Hervir el agua no le quita la sal: al hervir, queda todavía más salada.</p>
+          <div className="ini-notas">
+            <div>
+              <MonoLabel>Para cualquier fuente</MonoLabel>
+              <h3>Antes de beber, hierve el agua</h3>
+              <p>Estas mediciones revisan la sal y la acidez, no los microbios. Déjala hervir con burbujas durante 1 minuto y guárdala en recipientes limpios y tapados.</p>
+            </div>
+            <div>
+              <MonoLabel>Salud</MonoLabel>
+              <h3>Si alguien se enferma</h3>
+              <p>Si alguien tiene diarrea, vómito u otro malestar después de tomar agua, acude al centro de salud más cercano.</p>
+            </div>
+          </div>
+        </section>
 
-      <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-        <div className="card card-pad" style={{ background: '#0f0f0f', borderColor: '#0f0f0f', color: '#fff' }}>
-          <MonoLabel style={{ color: 'rgba(255,255,255,0.6)' }}>Para cualquier fuente</MonoLabel>
-          <div style={{ fontSize: 20, fontWeight: 500, margin: '10px 0 8px', letterSpacing: '-0.01em' }}>Antes de beber, hierve el agua</div>
-          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: 'rgba(255,255,255,0.85)' }}>
-            Estas mediciones revisan la sal y la acidez, no los microbios. Déjala hervir con burbujas durante 1 minuto y guárdala en recipientes limpios y tapados.
-          </p>
-        </div>
-        <div className="card card-pad">
-          <MonoLabel>Salud</MonoLabel>
-          <div style={{ fontSize: 20, fontWeight: 500, margin: '10px 0 8px', letterSpacing: '-0.01em' }}>Si alguien se enferma</div>
-          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: 'var(--text-2)' }}>
-            Si alguien tiene diarrea, vómito u otro malestar después de tomar agua, acude al centro de salud más cercano.
-          </p>
+        <div className="ini-pie">
+          <span>Datos: Servicio Geológico Colombiano y Corpoguajira · {fuentes.length.toLocaleString('es-CO')} fuentes</span>
+          <a href={GJ_RUTAS.fisico.hash} style={{ color: 'var(--text)' }}>Ver el detalle técnico en Información fisicoquímica</a>
         </div>
       </div>
-
-      <p className="mono" style={{ margin: '24px 0 0', fontSize: 11, color: 'var(--text-3)', lineHeight: 1.7 }}>
-        DATOS: SERVICIO GEOLÓGICO COLOMBIANO Y CORPOGUAJIRA. PARA EL DETALLE TÉCNICO, CONSULTA{' '}
-        <a className="mono" href={GJ_RUTAS.fisico.hash} style={{ fontSize: 11, color: 'var(--text)', textDecoration: 'underline' }}>INFORMACIÓN FISICOQUÍMICA</a>.
-      </p>
     </>
   );
 }

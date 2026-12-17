@@ -179,9 +179,9 @@ function PageFisicoquimica() {
               <div className="flex between center" style={{marginBottom:8}}>
                 <span className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.1em', textTransform:'uppercase'}}>Clasificación por estado</span>
                 <div className="legend">
-                  <span><span className="sw" style={{background:'#2e8b57'}}/>Apta {dist.apta.toLocaleString('es-CO')}</span>
-                  <span><span className="sw" style={{background:'#c97a2b'}}/>Precaución {dist.precaucion.toLocaleString('es-CO')}</span>
-                  <span><span className="sw" style={{background:'#b5403d'}}/>Crítico {dist.critico.toLocaleString('es-CO')}</span>
+                  <span><span className="sw" style={{background:'#2E7D4F'}}/>Apta {dist.apta.toLocaleString('es-CO')}</span>
+                  <span><span className="sw" style={{background:'#D9822B'}}/>Precaución {dist.precaucion.toLocaleString('es-CO')}</span>
+                  <span><span className="sw" style={{background:'#C0392B'}}/>Crítico {dist.critico.toLocaleString('es-CO')}</span>
                 </div>
               </div>
               <StackBar apta={dist.apta} precaucion={dist.precaucion} critico={dist.critico} height={14}/>
@@ -238,19 +238,19 @@ function PageFisicoquimica() {
           <div className="flex between" style={{marginTop:8, paddingTop:12, borderTop:'1px solid var(--border)'}}>
             <div className="legend">
               {mapFilter === 'estado' && <>
-                <span><span className="sw" style={{background:'rgba(46,139,87,0.55)'}}/>{'Menos de 10 % no aptas'}</span>
-                <span><span className="sw" style={{background:'rgba(201,122,43,0.65)'}}/>10–18 %</span>
-                <span><span className="sw" style={{background:'rgba(181,64,61,0.70)'}}/>{'Más de 18 %'}</span>
+                <span><span className="sw" style={{background:'rgba(46,125,79,0.55)'}}/>{'Menos de 10 % no aptas'}</span>
+                <span><span className="sw" style={{background:'rgba(217,130,43,0.65)'}}/>10–18 %</span>
+                <span><span className="sw" style={{background:'rgba(192,57,43,0.70)'}}/>{'Más de 18 %'}</span>
               </>}
               {mapFilter === 'sal' && <>
-                <span><span className="sw" style={{background:'rgba(201,122,43,0.18)'}}/>{'Menos de 0,5 mS/cm'}</span>
-                <span><span className="sw" style={{background:'rgba(201,122,43,0.40)'}}/>0,5–2,0</span>
-                <span><span className="sw" style={{background:'rgba(201,122,43,0.65)'}}/>{'Más de 2,0'}</span>
+                <span><span className="sw" style={{background:'rgba(217,130,43,0.18)'}}/>{'Menos de 0,5 mS/cm'}</span>
+                <span><span className="sw" style={{background:'rgba(217,130,43,0.40)'}}/>0,5–2,0</span>
+                <span><span className="sw" style={{background:'rgba(217,130,43,0.65)'}}/>{'Más de 2,0'}</span>
               </>}
               {mapFilter === 'cond' && <>
-                <span><span className="sw" style={{background:'rgba(44,95,166,0.20)'}}/>{'Menos de 1.000 µS/cm'}</span>
-                <span><span className="sw" style={{background:'rgba(44,95,166,0.45)'}}/>1.000–2.500</span>
-                <span><span className="sw" style={{background:'rgba(44,95,166,0.70)'}}/>{'Más de 2.500'}</span>
+                <span><span className="sw" style={{background:'rgba(192,57,43,0.20)'}}/>{'Menos de 1.000 µS/cm'}</span>
+                <span><span className="sw" style={{background:'rgba(192,57,43,0.45)'}}/>1.000–2.500</span>
+                <span><span className="sw" style={{background:'rgba(192,57,43,0.70)'}}/>{'Más de 2.500'}</span>
               </>}
             </div>
             <span className="mono" style={{fontSize:10, color:'var(--text-3)'}}>
@@ -286,7 +286,7 @@ function PageFisicoquimica() {
               ].map(k => (
                 <div key={k.label} style={{textAlign:'center'}}>
                   <div className="mono" style={{fontSize:9, color:'var(--text-3)', letterSpacing:'0.1em', textTransform:'uppercase'}}>{conMu(k.label)}</div>
-                  <div className="mono tabular" style={{fontSize:20, color: k.warn ? '#b5403d' : 'var(--text)', marginTop:2}}>{k.value}</div>
+                  <div className="mono tabular" style={{fontSize:20, color: k.warn ? '#C0392B' : 'var(--text)', marginTop:2}}>{k.value}</div>
                 </div>
               ))}
               <button className="chip" style={{padding:'6px 14px', fontSize:12}} onClick={() => setSelMuni(null)}>

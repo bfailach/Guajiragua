@@ -109,7 +109,9 @@ Cada sección tiene su propia dirección, así que el botón Atrás, recargar y 
 
 Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el nombre GUAJIRAGUA de la barra superior. Está dirigida a los habitantes de La Guajira y usa el mismo diseño que el resto de la aplicación:
 
-- **Consulta por municipio.** Un resumen en una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber") y la distribución por estado. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
+- **Mapa satelital.** Abre con una imagen satelital de La Guajira (Esri World Imagery) en la que cada municipio lleva una etiqueta con la parte de sus fuentes sin problemas. Al tocar una etiqueta se elige ese municipio.
+
+- **Consulta por municipio.** Una tabla con los 11 municipios y, al lado, un resumen en una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber") y la distribución por estado. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
 - **Fuentes cerca de ti.** Con la ubicación del teléfono, lista las fuentes más cercanas y su estado. El detalle de cada una explica en lenguaje sencillo por qué tiene ese estado, qué hacer con el agua y los valores medidos. La ubicación se usa solo en el navegador y no se envía a ningún servidor.
 - **Qué significa cada estado y qué hacer.** Los estados se presentan como "Sin problemas detectados" (`Apta`), "Usar con cuidado" (`Precaución`) y "No apta para beber" (`Crítico`). No se usa "potable", porque las mediciones no incluyen análisis microbiológico. Por eso la página recomienda hervir el agua de cualquier fuente antes de beberla y aclara que hervir no le quita la sal.
 
@@ -295,6 +297,15 @@ python -m http.server 3001 -d dist
 
 `build.mjs` toma el orden de los scripts de `index.html`; un archivo `.jsx` nuevo solo necesita agregarse ahí.
 
+**Pruebas.** `tests/e2e.py` abre la versión compilada en un navegador sin ventana y revisa cada sección en escritorio y en celular: que cargue sin errores, que no haya desplazamiento horizontal y que funcionen la elección de municipio, las fuentes cercanas, el mapa, los filtros de alertas y el acceso de administración. La red queda aislada: la API, los mosaicos del mapa y las fuentes tipográficas se simulan.
+
+```bash
+pip install playwright
+npm run build
+python3 tests/e2e.py                          # CHROME=/ruta/al/navegador si no está en /usr/bin/google-chrome
+python3 tests/e2e.py --capturas capturas/      # además guarda una captura de cada página
+```
+
 ## Configuración
 
 Variables de entorno de la API (`api/.env` en local, panel de Render en producción):
@@ -380,7 +391,7 @@ Los cambios en las reglas de clasificación (`api/calidad.py` y `mock-data.jsx`)
 
 El logotipo es el nombre, sin símbolo, en Inter Display Bold con espaciado cerrado. Para tamaños pequeños, como el ícono del sitio, se usa la "g" sobre fondo negro.
 
-La aplicación usa Public Sans para el texto y JetBrains Mono para cifras, códigos y etiquetas.
+La aplicación usa Inter para el texto, Inter Tight para los títulos y JetBrains Mono para cifras, códigos y etiquetas. La interfaz es en blanco y negro; el color queda solo para los tres estados del agua: verde (sin problemas detectados), naranja (usar con cuidado) y rojo (no apta para beber).
 
 Los archivos están en [`docs/marca`](docs/marca): el logotipo para fondo claro y oscuro, el ícono y una imagen de 1280 × 640 para la vista previa del repositorio en redes. Las letras están convertidas en trazos, así que no necesitan la fuente instalada.
 

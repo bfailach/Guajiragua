@@ -75,9 +75,9 @@ function buildPDFHtml({ pts, sample, muniStats, selectedVars, varCols, periodo, 
   .mono{font-family:monospace;font-size:8.5pt}
   .num{font-family:monospace;text-align:right}
   .tag{display:inline-block;padding:1px 7px;border-radius:2px;font-size:8pt;font-family:monospace;font-weight:600}
-  .apta{background:#e6f4eb;color:#2e8b57}
-  .critico{background:#fde8e8;color:#b5403d}
-  .precaucion{background:#fdf3e0;color:#c97a2b}
+  .apta{background:#e6f4eb;color:#2E7D4F}
+  .critico{background:#fde8e8;color:#C0392B}
+  .precaucion{background:#fdf3e0;color:#D9822B}
   .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}
   .kpi{border:1px solid #e5e5e5;border-radius:4px;padding:14px 16px}
   .kpi .val{font-size:20pt;font-family:monospace;font-weight:300;color:#111}
@@ -149,8 +149,8 @@ function ReportGenerator() {
   const REPORT_TYPES = [
     { id:'calidad',   name:'Calidad fisicoquímica',    desc:'pH, conductividad, salinidad, STD por municipio',  color:'#2c5fa6', defaultVars:['pH','Conductividad','Salinidad','STD'], kpis:['IPH · Potabilidad','pH por zona'] },
     { id:'sostenib',  name:'Sostenibilidad hídrica',   desc:'IDA, tendencias estacionales, proyecciones',        color:'#3a8580', defaultVars:['Salinidad','Conductividad','Profundidad'], kpis:['IDA · Deterioro','Variación salinidad'] },
-    { id:'alertas',   name:'Alertas y puntos críticos',desc:'Umbrales fuera de rango — IPH<50, pH<6, SAL>2',    color:'#b5403d', defaultVars:['pH','Salinidad','STD'], kpis:['Tasa críticos','IPH · Potabilidad'] },
-    { id:'cobertura', name:'Cobertura geoespacial',    desc:'Captadores activos y densidad por zona',            color:'#2e8b57', defaultVars:['pH','Temperatura'], kpis:['Cobertura activa','Captadores activos'] },
+    { id:'alertas',   name:'Alertas y puntos críticos',desc:'Umbrales fuera de rango — IPH<50, pH<6, SAL>2',    color:'#C0392B', defaultVars:['pH','Salinidad','STD'], kpis:['Tasa críticos','IPH · Potabilidad'] },
+    { id:'cobertura', name:'Cobertura geoespacial',    desc:'Captadores activos y densidad por zona',            color:'#2E7D4F', defaultVars:['pH','Temperatura'], kpis:['Cobertura activa','Captadores activos'] },
     { id:'custom',    name:'Personalizado',            desc:'Selecciona variables y KPIs manualmente',           color:'#888888', defaultVars:[], kpis:[] },
   ];
   const PERIODOS    = ['Ciclo seco 2026','Ciclo húmedo 2025','Q1 2026','2025 completo','Personalizado'];
@@ -364,7 +364,7 @@ function ReportGenerator() {
 
 
   const canGenerate = generating !== 'progress' && variables.size > 0 && municipios.size > 0;
-  const btnBg = generating === 'done' ? '#2e8b57' : generating === 'error' ? '#b5403d' : '#0f0f0f';
+  const btnBg = generating === 'done' ? '#2E7D4F' : generating === 'error' ? '#C0392B' : '#0f0f0f';
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
