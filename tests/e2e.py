@@ -334,6 +334,11 @@ def diseno(navegador):
         comprobar(v in kpis, f'fisico: indicador {v}', kpis[:160])
     p.wait_for_selector('.map-wrap .leaflet-tile', timeout=10000)
     comprobar(any('World_Imagery' in u for u in peticiones), 'fisico: mapa satelital')
+    p.wait_for_timeout(800)
+    # Con zoom fraccionario, los mosaicos se mezclan para que no queden rendijas entre ellos
+    for sel in ['.map-wrap .leaflet-tile']:
+        modo = p.evaluate(f"getComputedStyle(document.querySelector('{sel}')).mixBlendMode")
+        comprobar(modo == 'plus-lighter', 'fisico: mosaicos sin rendijas entre ellos', modo)
     comprobar(p.locator('.map-wrap path.leaflet-interactive').count() >= 11, 'fisico: municipios dibujados', p.locator('.map-wrap path.leaflet-interactive').count())
     p.locator('.map-wrap path.leaflet-interactive').first.click(force=True)
     p.wait_for_timeout(300)
