@@ -25,7 +25,7 @@ window.GJ_RUTAS = {
 // "Inicio" como una sección más. Celular: el nombre arriba y las cinco secciones
 // con nombres cortos debajo, todas visibles (antes la fila se deslizaba y
 // Alertas y Administración quedaban ocultas sin ninguna pista).
-function TopNav({ page }) {
+function TopNav({ page, sobreHero }) {
   const items = [
     { id: 'inicio',  label: 'Inicio',                    corto: 'Inicio' },
     { id: 'fisico',  label: 'Información fisicoquímica', corto: 'Datos' },
@@ -36,7 +36,7 @@ function TopNav({ page }) {
   const ruta = id => (window.GJ_RUTAS[id] || window.GJ_RUTAS.inicio).hash;
 
   return (
-    <nav className="topnav" aria-label="Secciones">
+    <nav className={'topnav' + (sobreHero ? ' sobre-hero' : '')} aria-label="Secciones">
       <a href={ruta('inicio')} className="brand" aria-label="Guajiragua, inicio">
         <div className="brand-mark">
           <img className="brand-logo" src="logo.svg" alt="Guajiragua" width="100" height="22" />
@@ -87,7 +87,7 @@ function SecTitle({ title, sub, right }) {
 // muestra en rojo y una bajada en verde (la flecha sigue indicando la dirección).
 function KpiCard({ label, value, unit, delta, deltaLabel, sparkData, color, subirEsMalo }) {
   const bueno = delta == null || delta === 0 ? null : (delta > 0) !== !!subirEsMalo;
-  const stroke = color || '#2c5fa6';
+  const stroke = color || '#111111';
   return (
     <div className="kpi">
       <div className="kpi-label">{label}</div>
@@ -109,7 +109,7 @@ function KpiCard({ label, value, unit, delta, deltaLabel, sparkData, color, subi
 }
 
 // ── Sparkline ────────────────────────────────────────────────────
-function Spark({ data, stroke = '#2c5fa6', height = 28, fill = false }) {
+function Spark({ data, stroke = '#111111', height = 28, fill = false }) {
   if (!data || !data.length) return null;
   const w = 240, h = height, pad = 2;
   const vals = data.filter(v => v != null);
@@ -178,15 +178,15 @@ function StackBar({ apta, precaucion, critico, height = 12 }) {
   const c = (critico / total) * 100;
   return (
     <div style={{display:'flex', width:'100%', height, borderRadius:2, overflow:'hidden', background:'rgba(0,0,0,0.05)'}}>
-      <div style={{width: a + '%', background: '#2e8b57'}} />
-      <div style={{width: b + '%', background: '#c97a2b'}} />
-      <div style={{width: c + '%', background: '#b5403d'}} />
+      <div style={{width: a + '%', background: '#2E7D4F'}} />
+      <div style={{width: b + '%', background: '#D9822B'}} />
+      <div style={{width: c + '%', background: '#C0392B'}} />
     </div>
   );
 }
 
 // ── Horizontal grouped bars (per municipio) ──────────────────────
-function MuniBars({ rows, valueKey = 'ph', max, format = v => v, color = '#2c5fa6', selectedId, onSelect }) {
+function MuniBars({ rows, valueKey = 'ph', max, format = v => v, color = '#111111', selectedId, onSelect }) {
   const m = max || Math.max(...rows.map(r => r[valueKey]));
   return (
     <div style={{display:'flex', flexDirection:'column', gap:6}}>
@@ -199,7 +199,7 @@ function MuniBars({ rows, valueKey = 'ph', max, format = v => v, color = '#2c5fa
             style={{
               display:'grid', gridTemplateColumns:'88px 1fr 56px', alignItems:'center', gap:12,
               padding: sel ? '4px 6px' : '2px 0',
-              background: sel ? 'rgba(44,95,166,0.07)' : 'transparent',
+              background: sel ? 'rgba(0,0,0,0.05)' : 'transparent',
               borderRadius: sel ? 3 : 0,
               borderLeft: sel ? '2px solid ' + color : '2px solid transparent',
               transition: 'all .15s ease',
@@ -218,7 +218,7 @@ function MuniBars({ rows, valueKey = 'ph', max, format = v => v, color = '#2c5fa
 }
 
 // ── Histogram (pH distribution) ──────────────────────────────────
-function Histogram({ data, bins = 14, min = 5.5, max = 9.5, color = '#2c5fa6', height = 180, refLines = [] }) {
+function Histogram({ data, bins = 14, min = 5.5, max = 9.5, color = '#111111', height = 180, refLines = [] }) {
   if (!data || data.length === 0) return (
     <div style={{height, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.02)', borderRadius:2, gap:10}}>
       <span className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.12em', textTransform:'uppercase'}}>Sin datos para el filtro actual</span>
@@ -239,14 +239,13 @@ function Histogram({ data, bins = 14, min = 5.5, max = 9.5, color = '#2c5fa6', h
           const h = (c / peak) * (height - 12);
           const mid = min + (i + 0.5) * step;
           const inSafe = mid >= 6.5 && mid <= 8.5;
+          const critico = mid < 6.0 || mid > 9.0;
           return (
             <div key={i} style={{flex:1, display:'flex', flexDirection:'column', justifyContent:'flex-end', height:'100%'}}>
               <div title={`pH ≈ ${GJ.fmtNum(mid, 2)} · ${c} pts`}
                    style={{
                      height: Math.max(2, h),
-                     background: inSafe ? color : '#c97a2b',
-                     opacity: inSafe ? 0.9 : 0.85,
-                     borderRadius: '1px 1px 0 0',
+                     background: inSafe ? color : critico ? '#C0392B' : '#D9822B',
                    }} />
             </div>
           );
@@ -254,7 +253,7 @@ function Histogram({ data, bins = 14, min = 5.5, max = 9.5, color = '#2c5fa6', h
       </div>
       <div className="mono" style={{display:'flex', justifyContent:'space-between', marginTop:6, fontSize:10, color:'var(--text-3)'}}>
         <span>pH {GJ.fmtNum(min, 1)}</span>
-        <span style={{color:'#2c5fa6'}}>· · ·  rango óptimo 6,5–8,5  · · ·</span>
+        <span>rango normal 6,5–8,5</span>
         <span>pH {GJ.fmtNum(max, 1)}</span>
       </div>
     </div>
@@ -277,8 +276,8 @@ function useIsMobile(breakpoint = 780) {
 // nivel(v, col) devuelve 'warn', 'crit' o null. Un valor ausente se muestra "—".
 const HM_ESTILO = {
   ok:   { background: 'var(--surface-2)', color: 'var(--text)',  border: '1px solid var(--border)' },
-  warn: { background: '#f6e7d4',          color: '#6e3f10',      border: '1px solid #e3c49c' },
-  crit: { background: '#b5403d',          color: '#ffffff',      border: '1px solid #b5403d' },
+  warn: { background: '#FBEEDF',          color: '#A85A12',      border: '1px solid #FBEEDF' },
+  crit: { background: '#F7E0DD',          color: '#A8281C',      border: '1px solid #F7E0DD', fontWeight: 600 },
   nd:   { background: 'transparent',      color: 'var(--text-3)', border: '1px dashed var(--border-2)' },
 };
 function HeatmapLeyenda() {
@@ -383,7 +382,7 @@ function Heatmap({ rows, cols, getValue, format = v => v, nivel = () => null }) 
 // ── Dual-line chart (seca vs húmeda) ─────────────────────────────
 // realIdx: índices de los meses con medición real. Si se indica, el resto de la
 // curva se dibuja punteada (estimada) y los meses medidos se destacan.
-function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c97a2b', colorB = '#2c5fa6', yMin, yMax, unit, tickFormat, realIdx, banda, ticks: nTicks = 4 }) {
+function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#111111', colorB = '#8A8A8A', yMin, yMax, unit, tickFormat, realIdx, banda, ticks: nTicks = 4 }) {
   const hayEstimados = Array.isArray(realIdx);
   const esReal = i => !hayEstimados || realIdx.includes(i);
   // En el celular se dibuja con menos ancho para que los textos sigan legibles
@@ -453,8 +452,8 @@ function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c9
           const y1 = yScale(Math.min(banda.to, max)), y2 = yScale(Math.max(banda.from, min));
           return (
             <g>
-              <rect x={padL} y={y1} width={w - padL - padR} height={Math.max(0, y2 - y1)} fill="#2e8b57" opacity="0.07" />
-              <text x={w - padR - 4} y={y1 + 11} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#1d6b3f">{banda.label}</text>
+              <rect x={padL} y={y1} width={w - padL - padR} height={Math.max(0, y2 - y1)} fill="#2E7D4F" opacity="0.07" />
+              <text x={w - padR - 4} y={y1 + 11} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#1F6B40">{banda.label}</text>
             </g>
           );
         })()}

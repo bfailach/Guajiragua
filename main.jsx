@@ -34,11 +34,11 @@ function AppFooter() {
         <div style={{display:'flex', alignItems:'center', gap:6}}>
           <div style={{
             width: 7, height: 7, borderRadius: '50%',
-            background: apiLive ? '#2e8b57' : '#888',
-            boxShadow: apiLive ? '0 0 6px #2e8b57' : 'none',
+            background: apiLive ? '#2E7D4F' : '#888',
+            boxShadow: apiLive ? '0 0 6px #2E7D4F' : 'none',
             flexShrink: 0,
           }}/>
-          <span className="mono" style={{fontSize:9, color: apiLive ? '#2e8b57' : 'var(--text-3)', letterSpacing:'0.08em'}}>
+          <span className="mono" style={{fontSize:9, color: apiLive ? '#2E7D4F' : 'var(--text-3)', letterSpacing:'0.08em'}}>
             {apiLive
               ? 'DATOS EN VIVO'
               : 'COPIA DE LOS DATOS INCLUIDA EN LA APP'}
@@ -107,15 +107,15 @@ function App() {
   }, []);
 
   let body = null;
-  if (page === 'inicio')  body = <PageInicio setPage={setPage} />;
+  if (page === 'inicio')  body = <PageInicio />;
   if (page === 'fisico')  body = <PageFisicoquimica />;
   if (page === 'tend')    body = <PageTendencias />;
   if (page === 'alertas') body = <PageAlertas />;
   if (page === 'admin')   body = <AdminGate><PageAdmin /></AdminGate>;
 
   return (
-    <div className="app" data-screen-label={'Guajiragua · ' + page}>
-      <TopNav page={page} />
+    <div className={'app' + (page === 'inicio' ? ' en-inicio' : '')} data-screen-label={'Guajiragua · ' + page}>
+      <TopNav page={page} sobreHero={page === 'inicio'} />
       <React.Fragment key={version}>{body}</React.Fragment>
       <AppFooter />
       <ToastStack />
