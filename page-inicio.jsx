@@ -136,11 +136,12 @@ function DetalleFuente({ p, km, onClose }) {
 }
 
 // ── Resumen por municipio (medición más reciente de cada fuente) ─────────────
-// Las etiquetas del mapa se colocan a cierta distancia del punto del municipio,
-// en % del ancho y alto del mapa, para que no se tapen entre sí.
-const INI_ETIQ = {
-  URI: [0, -7.2], RIO: [-13.7, 0.7], ALB: [12.8, 4.2], SJC: [-14, 1.3], MAI: [11.1, -1.7],
-  MAN: [7.5, -5.1], HAT: [-15.8, 0.5], FON: [5.2, 1.5], DIB: [0, -2.8], BAR: [5.2, -0.8], DIS: [-5.9, 0],
+// Las etiquetas del mapa van en dos columnas, a la izquierda y a la derecha del
+// departamento, unidas a su municipio por una línea; Uribia va encima de su punto.
+// Así ninguna etiqueta tapa a otra.
+const INI_LADO = {
+  RIO: 'izq', DIB: 'izq', HAT: 'izq', DIS: 'izq', SJC: 'izq',
+  URI: 'arriba', MAN: 'der', MAI: 'der', ALB: 'der', BAR: 'der', FON: 'der',
 };
 const INI_LIMITES = [[10.38, -73.68], [12.46, -71.10]];
 const INI_ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
@@ -177,9 +178,58 @@ function bordesInternos(features) {
   return { anillos, tramos };
 }
 
+function ubicarEtiquetas(munis, pos) {
+  const { w, h, pts } = pos;
+  const movil = w <= 780;
+  const alto = movil ? 26 : 34, sep = movil ? 5 : 10, margen = movil ? 12 : 36;
+  const nombre = n => movil && n === 'San Juan del Cesar' ? 'San Juan' : n;
+  const ancho = m => Math.round((movil ? 40 : 66) + nombre(m.name).length * (movil ? 6.1 : 7.6));
+  const panelIzq = movil ? w - 8 : w - w * 0.045 - 340 - 20;
+  const base = munis.map(m => {
+    const [x, y] = pts[m.id] || [0, 0];
+    return { ...m, x, y, corto: nombre(m.name), lado: INI_LADO[m.id] || 'der', ancho: ancho(m) };
+  });
+  const fuera = [];
+  // Una columna: x del borde que mira al mapa y posiciones verticales sin choques
+  const columna = (grupo, lado, minY, maxY) => {
+    if (!grupo.length) return;
+    const xs = grupo.map(e => e.x), anchoMax = Math.max(...grupo.map(e => e.ancho));
+    let colX = lado === 'izq' ? Math.min(...xs) - margen : Math.max(...xs) + margen;
+    if (lado === 'izq') colX = Math.max(colX, anchoMax + 8);
+    else colX = Math.min(colX, panelIzq - anchoMax);
+    const orden = grupo.slice().sort((a, b) => a.y - b.y);
+    const paso = alto + sep;
+    orden.forEach((e, i) => { e.ly = Math.max(e.y, minY, i ? orden[i - 1].ly + paso : -Infinity); });
+    for (let i = orden.length - 1; i >= 0; i--) {
+      const tope = i === orden.length - 1 ? maxY : orden[i + 1].ly - paso;
+      if (orden[i].ly > tope) orden[i].ly = tope;
+    }
+    orden.forEach(e => { e.lx = colX; fuera.push(e); });
+  };
+  const abajo = h - (movil ? 78 : Math.max(90, h * 0.12));
+  const debajoTexto = (pos.textoAbajo || 0) + alto / 2 + 14;
+  // Uribia primero; la columna derecha empieza debajo de su etiqueta
+  let minDer = movil ? debajoTexto : 90;
+  base.filter(e => e.lado === 'arriba').forEach(e => {
+    e.lx = Math.max(e.ancho / 2 + 8, Math.min(panelIzq - e.ancho / 2, e.x));
+    e.ly = Math.max(movil ? debajoTexto : 90, e.y - (movil ? 34 : 54));
+    // Si quedaría junto al título, se corre a su derecha o, si no cabe, debajo
+    if (e.ly < debajoTexto && e.lx - e.ancho / 2 < (pos.textoDerecha || 0) + 12) {
+      const x = (pos.textoDerecha || 0) + 12 + e.ancho / 2;
+      if (x + e.ancho / 2 <= panelIzq) e.lx = x; else e.ly = debajoTexto;
+    }
+    minDer = Math.max(minDer, e.ly + alto + sep);
+    fuera.push(e);
+  });
+  columna(base.filter(e => e.lado === 'izq'), 'izq', debajoTexto, abajo);
+  columna(base.filter(e => e.lado === 'der'), 'der', minDer, abajo);
+  return fuera;
+}
+
 function HeroMapa({ munis, sel, onSel, total, ultima }) {
   const cajaRef = useRef(null);
   const mapaRef = useRef(null);
+  const textoRef = useRef(null);
   const [pos, setPos] = useState(null);
 
   useEffect(() => {
@@ -192,7 +242,8 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
       if (!vivo) return;
       const w = caja.clientWidth, h = caja.clientHeight, pts = {};
       munis.forEach(m => { const p = map ? map.latLngToContainerPoint([m.lat, m.lon]) : lineal(m, w, h); pts[m.id] = [p.x, p.y]; });
-      setPos({ w, h, pts });
+      const t = textoRef.current;
+      setPos({ w, h, pts, textoAbajo: t ? t.offsetTop + t.offsetHeight : 0, textoDerecha: t ? t.offsetLeft + t.offsetWidth : 0 });
     };
     const encuadrar = () => {
       if (!map) return;
@@ -229,22 +280,14 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
     return () => { vivo = false; ro.disconnect(); if (map) map.remove(); };
   }, []);
 
-  const etiquetas = pos ? munis.map(m => {
-    const [x, y] = pos.pts[m.id] || [0, 0];
-    const d = INI_ETIQ[m.id] || [0, -4];
-    const grande = m.n >= 100;
-    const mitad = grande ? (pos.w <= 780 ? 32 : 85) : 40;
-    const lx = Math.max(mitad + 8, Math.min(pos.w - mitad - 8, x + d[0] / 100 * pos.w));
-    const ly = Math.max(20, Math.min(pos.h - 20, y + d[1] / 100 * pos.h));
-    return { ...m, x, y, lx, ly, grande };
-  }) : [];
+  const etiquetas = pos ? ubicarEtiquetas(munis, pos) : [];
 
   return (
     <section className="ini-hero" ref={cajaRef} aria-label="Mapa de La Guajira con el estado del agua por municipio">
       <div className="hero-map" ref={mapaRef} aria-hidden="true" />
       <div className="hero-sombra" />
       <div className="hero-capa">
-        <div className="hero-texto">
+        <div className="hero-texto" ref={textoRef}>
           <div className="eyebrow">CALIDAD DEL AGUA SUBTERRÁNEA — LA GUAJIRA</div>
           <h1>Guajiragua</h1>
           <p>El estado del agua de los pozos, aljibes y manantiales de La Guajira, municipio por municipio.</p>
@@ -256,27 +299,21 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
         </div>
         {pos && (
           <svg className="hero-lineas" viewBox={`0 0 ${pos.w} ${pos.h}`} aria-hidden="true">
-            {etiquetas.filter(e => e.grande).map(e => (
-              <line key={e.id} x1={e.x} y1={e.y} x2={e.lx} y2={e.ly} stroke="rgba(255,255,255,0.55)" strokeWidth="1" />
+            {etiquetas.map(e => (
+              <line key={e.id} x1={e.x} y1={e.y} x2={e.lx} y2={e.ly} stroke="rgba(255,255,255,0.6)" strokeWidth="1" />
             ))}
           </svg>
         )}
         {etiquetas.map(e => (
           <span key={'p' + e.id} className="hero-punto" style={{ left: e.x, top: e.y, background: INI_COLOR[iniNivel(e.pct)] }} />
         ))}
-        {etiquetas.map(e => e.grande ? (
-          <button key={e.id} type="button" className={'hero-callout' + (sel === e.id ? ' sel' : '')}
+        {etiquetas.map(e => (
+          <button key={e.id} type="button" className={'hero-callout ' + e.lado + (sel === e.id ? ' sel' : '')}
                   style={{ left: e.lx, top: e.ly }} aria-pressed={sel === e.id} onClick={() => onSel(e.id)}
                   aria-label={`${e.name}: ${e.pct} % de ${e.n} fuentes sin problemas detectados`}>
             <span className="sw" style={{ background: INI_COLOR[iniNivel(e.pct)] }} />
-            <b>{e.name}</b>
+            <b>{e.corto}</b>
             <span className="pct">{e.pct}%</span>
-          </button>
-        ) : (
-          <button key={e.id} type="button" className={'hero-small' + (sel === e.id ? ' sel' : '')}
-                  style={{ left: e.lx, top: e.ly }} aria-pressed={sel === e.id} onClick={() => onSel(e.id)}
-                  aria-label={`${e.name}: ${e.pct} % de ${e.n} fuentes sin problemas detectados`}>
-            {e.name}
           </button>
         ))}
         <div className="hero-leyenda">
