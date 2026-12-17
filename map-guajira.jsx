@@ -126,6 +126,7 @@ function MapGuajira({ selected, onSelect, filter = 'estado', temporada }) {
       zoom: 8,
       zoomControl: true,
       scrollWheelZoom: false,
+      zoomSnap: 0.25,
       attributionControl: true,
     });
 
