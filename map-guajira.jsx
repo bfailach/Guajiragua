@@ -46,17 +46,17 @@ function colorForMuni(agg, filter) {
   if (!agg) return { fill: '#cccccc', op: 0.25 };
   if (filter === 'estado') {
     const t = agg.criticos / Math.max(agg.n, 1);
-    if (t > 0.18) return { fill: '#b5403d', op: 0.70 };
-    if (t > 0.10) return { fill: '#c97a2b', op: 0.65 };
-    return { fill: '#2e8b57', op: 0.55 };
+    if (t > 0.18) return { fill: '#C0392B', op: 0.70 };
+    if (t > 0.10) return { fill: '#D9822B', op: 0.65 };
+    return { fill: '#2E7D4F', op: 0.55 };
   }
   if (filter === 'sal') {
     const t = Math.min(1, agg.sal / 3.5);
-    return { fill: '#c97a2b', op: 0.20 + t * 0.55 };
+    return { fill: '#D9822B', op: 0.20 + t * 0.55 };
   }
   if (filter === 'cond') {
     const t = Math.min(1, agg.cond / 3500);
-    return { fill: '#2c5fa6', op: 0.20 + t * 0.55 };
+    return { fill: '#C0392B', op: 0.20 + t * 0.55 };
   }
   return { fill: '#888888', op: 0.4 };
 }
@@ -69,7 +69,7 @@ function tooltipHTML(m, a) {
     <div class="tt-row"><span>pH promedio</span><b>${GJ.fmtNum(a.ph, 2)}</b></div>
     <div class="tt-row"><span>Conductividad</span><b>${GJ.fmtMiles(a.cond)} µS/cm</b></div>
     <div class="tt-row"><span>Salinidad</span><b>${GJ.fmtNum(a.sal, 2)} mS/cm</b></div>
-    <div class="tt-row"><span>Críticos</span><b style="color:${a.criticos > 20 ? '#b5403d' : '#0f0f0f'}">${a.criticos}</b></div>
+    <div class="tt-row"><span>Críticos</span><b style="color:${a.criticos > 20 ? '#C0392B' : '#0f0f0f'}">${a.criticos}</b></div>
   `;
 }
 
@@ -129,14 +129,11 @@ function MapGuajira({ selected, onSelect, filter = 'estado', temporada }) {
       attributionControl: true,
     });
 
-    // Mapa base de OpenStreetMap, sin clave. Se muestra en gris (clase
-    // mapa-base-gris en styles.css) para que no compita con los colores de los
-    // municipios. CARTO, que se usaba antes, ahora exige una clave y sin ella
-    // marca cada mosaico con "API key required".
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    // Imagen satelital de Esri (World Imagery), sin clave. Los municipios se
+    // dibujan encima con su color de estado y borde blanco.
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Imágenes: Esri, Maxar, Earthstar Geographics',
       maxZoom: 18,
-      className: 'mapa-base-gris',
     }).addTo(map);
 
     mapRef.current = map;
@@ -190,8 +187,8 @@ function MapGuajira({ selected, onSelect, filter = 'estado', temporada }) {
         layer.setStyle({
           fillColor: fill,
           fillOpacity: op,
-          color: isSel ? '#0f0f0f' : '#404040',
-          weight: isSel ? 2.4 : 0.8,
+          color: '#FFFFFF',
+          weight: isSel ? 3 : 0.8,
           opacity: 1,
         });
       }
@@ -233,7 +230,7 @@ function addPolygons(map, features, aggByMuni, onSelect, selectedFromRef, polyLa
       style: {
         fillColor: fill,
         fillOpacity: op,
-        color: '#404040',
+        color: '#FFFFFF',
         weight: 0.8,
         opacity: 1,
       },
@@ -242,10 +239,10 @@ function addPolygons(map, features, aggByMuni, onSelect, selectedFromRef, polyLa
           lyr.bindTooltip(tooltipHTML({ name: agg.name }, agg), { sticky: true, direction: 'top' });
         }
         lyr.on('click', () => onSelect(selectedFromRef.current === id ? null : id));
-        lyr.on('mouseover', () => lyr.setStyle({ weight: 1.6, color: '#0f0f0f' }));
+        lyr.on('mouseover', () => lyr.setStyle({ weight: 2, color: '#FFFFFF' }));
         lyr.on('mouseout',  () => {
           const sel = selectedFromRef.current === id;
-          lyr.setStyle({ weight: sel ? 2.4 : 0.8, color: sel ? '#0f0f0f' : '#404040' });
+          lyr.setStyle({ weight: sel ? 3 : 0.8, color: '#FFFFFF' });
         });
       },
     }).addTo(map);
@@ -279,9 +276,9 @@ function addCircleFallback(map, aggByMuni, onSelect, selectedFromRef, polyLayerR
       radius: r,
       fillColor: fill,
       fillOpacity: op,
-      color: '#0f0f0f',
+      color: '#FFFFFF',
       weight: 1,
-      opacity: 0.85,
+      opacity: 0.9,
     });
     circle.bindTooltip(tooltipHTML(m, a), { sticky: true, direction: 'top', offset: [0, -r] });
     circle.on('click', () => onSelect(selectedFromRef.current === m.id ? null : m.id));

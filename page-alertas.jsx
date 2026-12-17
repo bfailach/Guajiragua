@@ -124,16 +124,16 @@ function PageAlertas() {
 
       {/* Resumen por severidad */}
       <div className="grid" style={{gridTemplateColumns:'repeat(2, 1fr)', gap:16, marginBottom:16}}>
-        <div className="card card-pad" style={{borderLeft:'3px solid #b5403d'}}>
+        <div className="card card-pad" style={{borderTop:'3px solid #C0392B'}}>
           <div className="kpi-label">Críticas · fuentes no aptas para beber</div>
-          <div className="kpi-value tabular" style={{marginTop:10, color:'#b5403d'}}>{counts.crit.toLocaleString('es-CO')}</div>
+          <div className="kpi-value tabular" style={{marginTop:10, color:'#A8281C', fontSize:44}}>{counts.crit.toLocaleString('es-CO')}</div>
           <div className="mono" style={{fontSize:11, color:'var(--text-2)', marginTop:12}}>
             Conductividad &gt; 5.000 <span className="mu">µS/cm</span>, salinidad &gt; 4,0 <span className="mu">mS/cm</span> o pH fuera de 6,0–9,0
           </div>
         </div>
-        <div className="card card-pad" style={{borderLeft:'3px solid #c97a2b'}}>
+        <div className="card card-pad" style={{borderTop:'3px solid #D9822B'}}>
           <div className="kpi-label">Precaución · fuentes para usar con cuidado</div>
-          <div className="kpi-value tabular" style={{marginTop:10, color:'#c97a2b'}}>{counts.warn.toLocaleString('es-CO')}</div>
+          <div className="kpi-value tabular" style={{marginTop:10, color:'#A85A12', fontSize:44}}>{counts.warn.toLocaleString('es-CO')}</div>
           <div className="mono" style={{fontSize:11, color:'var(--text-2)', marginTop:12}}>
             Conductividad &gt; 2.500 <span className="mu">µS/cm</span> o pH fuera de 6,5–8,5
           </div>
@@ -162,7 +162,7 @@ function PageAlertas() {
       {/* Alertas agrupadas por municipio */}
       <div className="card">
         <div className="flex between center" style={{padding:'12px 16px', borderBottom:'1px solid var(--border)', gap:12, flexWrap:'wrap'}}>
-          <span className="mono" style={{fontSize:11, color:'var(--text-2)'}}>
+          <span className="mono al-total" style={{fontSize:12, color:'var(--text-2)'}}>
             {filtered.length.toLocaleString('es-CO')} FUENTES EN {grupos.length} {grupos.length === 1 ? 'MUNICIPIO' : 'MUNICIPIOS'}
           </span>
           {grupos.length > 1 && (

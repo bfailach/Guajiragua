@@ -86,9 +86,9 @@ function DetailModal({ point, onClose }) {
           <div className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.14em', textTransform:'uppercase', marginBottom:10}}>MEDICIONES FISICOQUÍMICAS</div>
           <div style={{display:'flex', flexDirection:'column', gap:10}}>
             {metrics.map(m => (
-              <div key={m.label} style={{display:'flex', justifyContent:'space-between', alignItems:'center', padding:'8px 12px', background: m.warn ? 'rgba(181,64,61,0.04)' : 'var(--bg-2)', border:'1px solid ' + (m.warn ? 'rgba(181,64,61,0.25)' : 'var(--border)'), borderRadius:3}}>
+              <div key={m.label} style={{display:'flex', justifyContent:'space-between', alignItems:'center', padding:'8px 12px', background: m.warn ? 'rgba(192,57,43,0.04)' : 'var(--bg-2)', border:'1px solid ' + (m.warn ? 'rgba(192,57,43,0.25)' : 'var(--border)'), borderRadius:3}}>
                 <span className="mono" style={{fontSize:10.5, color:'var(--text-3)', letterSpacing:'0.08em', textTransform:'uppercase'}}>{m.label}</span>
-                <span className="mono tabular" style={{fontSize:15, color: m.warn ? '#b5403d' : 'var(--text)', fontWeight:500}}>
+                <span className="mono tabular" style={{fontSize:15, color: m.warn ? '#C0392B' : 'var(--text)', fontWeight:500}}>
                   {m.value}
                   <span style={{fontSize:10, color:'var(--text-3)', marginLeft:4}}>{conMu(m.unit)}</span>
                 </span>
@@ -96,8 +96,8 @@ function DetailModal({ point, onClose }) {
             ))}
           </div>
           {point.estado !== 'Apta' && (
-            <div style={{marginTop:14, padding:'10px 12px', background:'rgba(181,64,61,0.05)', border:'1px solid rgba(181,64,61,0.2)', borderRadius:3}}>
-              <div className="mono" style={{fontSize:10, color:'#b5403d', letterSpacing:'0.1em', textTransform:'uppercase', marginBottom:4}}>CRITERIOS QUE DETERMINAN EL ESTADO</div>
+            <div style={{marginTop:14, padding:'10px 12px', background:'rgba(192,57,43,0.05)', border:'1px solid rgba(192,57,43,0.2)', borderRadius:3}}>
+              <div className="mono" style={{fontSize:10, color:'#C0392B', letterSpacing:'0.1em', textTransform:'uppercase', marginBottom:4}}>CRITERIOS QUE DETERMINAN EL ESTADO</div>
               <div className="mono" style={{fontSize:11, color:'var(--text-2)'}}>
                 {GJ.motivosEstado(point).map((m, i) => <div key={i}>· {m.txt} ({m.sev.toLowerCase()})</div>)}
               </div>
@@ -213,7 +213,7 @@ function NuevoPuntoModal({ onClose, onSave }) {
         </button>
       </>}>
       {offline && (
-        <p className="mono" style={{fontSize:10.5, color:'#b5403d', margin:'0 0 14px', lineHeight:1.5}}>
+        <p className="mono" style={{fontSize:10.5, color:'#C0392B', margin:'0 0 14px', lineHeight:1.5}}>
           El servidor no está disponible. Para guardar un punto se necesita conexión con la API.
         </p>
       )}
@@ -241,7 +241,7 @@ function NuevoPuntoModal({ onClose, onSave }) {
       </div>
 
       {serverError && (
-        <div role="alert" className="mono" style={{marginTop:14, padding:'10px 12px', fontSize:11, color:'#b5403d', background:'rgba(181,64,61,0.05)', border:'1px solid rgba(181,64,61,0.25)', borderRadius:3}}>
+        <div role="alert" className="mono" style={{marginTop:14, padding:'10px 12px', fontSize:11, color:'#C0392B', background:'rgba(192,57,43,0.05)', border:'1px solid rgba(192,57,43,0.25)', borderRadius:3}}>
           ⚠ {serverError}
         </div>
       )}
@@ -364,7 +364,7 @@ function PageAdmin() {
         </div>
         <div className="card card-pad" style={{padding:'14px 16px'}}>
           <div className="kpi-label" style={{marginBottom:6}}>Inactivos</div>
-          <div className="mono tabular" style={{fontSize:22, color:'#b5403d'}}>{filtered.filter(p => !p.activo).length}</div>
+          <div className="mono tabular" style={{fontSize:22, color:'#C0392B'}}>{filtered.filter(p => !p.activo).length}</div>
         </div>
       </div>
 

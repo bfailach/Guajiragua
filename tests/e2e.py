@@ -1,0 +1,261 @@
+"""Pruebas de extremo a extremo del frontend compilado (dist/).
+
+Uso:
+    npm run build
+    python3 tests/e2e.py                 # todas las pruebas
+    python3 tests/e2e.py --solo-generales  # solo las que no dependen del diseño
+    python3 tests/e2e.py --capturas DIR    # además guarda capturas de cada página
+
+Requiere Playwright para Python y un Chrome o Chromium instalado
+(CHROME=/ruta/al/navegador si no está en /usr/bin/google-chrome).
+
+La red queda aislada: la API (localhost:8000) responde con datos de prueba o
+no responde, los mosaicos del mapa reciben una imagen vacía y las fuentes
+tipográficas no se descargan. Leaflet se sirve desde LEAFLET_DIR si se indica
+(carpeta dist/ del paquete leaflet 1.9.4); si no, se descarga de unpkg.
+"""
+import argparse, base64, functools, http.server, json, os, sys, threading, time
+from playwright.sync_api import sync_playwright
+
+RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist')
+PUERTO = 3017
+BASE = f'http://127.0.0.1:{PUERTO}/'
+PNG_VACIO = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+LEAFLET = os.environ.get('LEAFLET_DIR')
+
+fallos, pasadas = [], 0
+def comprobar(cond, nombre, detalle=''):
+    global pasadas
+    if cond:
+        pasadas += 1
+    else:
+        fallos.append(f'{nombre}{": " + str(detalle) if detalle else ""}')
+        print('  FALLA', nombre, detalle)
+
+def servidor():
+    class Silencioso(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    h = functools.partial(Silencioso, directory=RAIZ)
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', PUERTO), h)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+def preparar_red(ctx, admin=False):
+    peticiones = []
+    def ruta(route):
+        url = route.request.url
+        peticiones.append(url)
+        if url.startswith(BASE):
+            return route.continue_()
+        if 'unpkg.com/leaflet' in url and LEAFLET:
+            nombre = url.split('/dist/')[-1].split('?')[0]
+            ruta_local = os.path.join(LEAFLET, nombre)
+            if os.path.exists(ruta_local):
+                tipo = 'text/css' if nombre.endswith('.css') else 'application/javascript' if nombre.endswith('.js') else 'image/png'
+                return route.fulfill(status=200, body=open(ruta_local, 'rb').read(), content_type=tipo)
+        if 'localhost:8000' in url:
+            if admin and url.endswith('/api/auth/login'):
+                return route.fulfill(status=200, content_type='application/json',
+                                     body=json.dumps({'token': 'prueba', 'usuario': 'admin', 'expira': int(time.time()) + 3600}))
+            if admin and url.endswith('/api/auth/me'):
+                return route.fulfill(status=200, content_type='application/json', body='{"usuario":"admin"}')
+            return route.fulfill(status=503, body='')
+        if 'arcgisonline.com' in url or 'tile.openstreetmap.org' in url:
+            return route.fulfill(status=200, body=PNG_VACIO, content_type='image/png')
+        if 'fonts.googleapis.com' in url or 'fonts.gstatic.com' in url:
+            return route.fulfill(status=200, body='', content_type='text/css')
+        return route.continue_()
+    ctx.route('**/*', ruta)
+    return peticiones
+
+def abrir(navegador, ancho, alto, admin=False, geo=None):
+    opciones = dict(viewport={'width': ancho, 'height': alto}, locale='es-CO')
+    if geo:
+        opciones.update(geolocation=geo, permissions=['geolocation'])
+    ctx = navegador.new_context(**opciones)
+    peticiones = preparar_red(ctx, admin)
+    pagina = ctx.new_page()
+    errores = []
+    pagina.on('pageerror', lambda e: errores.append('pageerror: ' + str(e)))
+    pagina.on('console', lambda m: m.type == 'error' and errores.append('console: ' + m.text))
+    return ctx, pagina, errores, peticiones
+
+def ir(pagina, ruta):
+    pagina.goto(BASE + ruta, wait_until='domcontentloaded')
+    pagina.wait_for_selector('h1', timeout=20000)
+    pagina.wait_for_timeout(900)
+
+def errores_reales(errores):
+    # La API y las fuentes no están disponibles en la prueba: sus fallos de red son esperados
+    ignorar = ('Failed to load resource', 'net::', 'ERR_', '503')
+    return [e for e in errores if not any(x in e for x in ignorar)]
+
+RUTAS = [('', 'inicio'), ('#/fisicoquimica', 'fisico'), ('#/tendencias', 'tend'),
+         ('#/alertas', 'alertas'), ('#/administracion', 'admin')]
+
+def generales(navegador, capturas):
+    for ancho, alto, nombre in [(1440, 900, 'escritorio'), (390, 844, 'celular')]:
+        print(f'— Generales · {nombre}')
+        ctx, p, errores, _ = abrir(navegador, ancho, alto, admin=True)
+        ir(p, '#/administracion')
+        p.fill('input[type="text"], input[autocomplete="username"]', 'admin')
+        p.fill('input[type="password"]', 'clave')
+        p.click('button[type="submit"]')
+        p.wait_for_timeout(800)
+        for ruta, id_ in RUTAS:
+            ir(p, ruta)
+            h1 = p.inner_text('h1')
+            comprobar(len(h1.strip()) > 3, f'{nombre} {id_}: tiene título', h1)
+            desborde = p.evaluate('document.documentElement.scrollWidth - window.innerWidth')
+            comprobar(desborde <= 1, f'{nombre} {id_}: sin desplazamiento horizontal', f'{desborde}px de más')
+            activo = p.locator('.topnav .nav-item.active').count()
+            comprobar(activo == 1, f'{nombre} {id_}: una sección activa en el menú', activo)
+            if capturas:
+                p.screenshot(path=os.path.join(capturas, f'{nombre}-{id_}.png'), full_page=True)
+        reales = errores_reales(errores)
+        comprobar(not reales, f'{nombre}: sin errores de JavaScript', reales[:3])
+        ctx.close()
+
+def diseno(navegador):
+    print('— Inicio')
+    ctx, p, errores, peticiones = abrir(navegador, 1440, 900, geo={'latitude': 11.5444, 'longitude': -72.9072})
+    ir(p, '')
+    comprobar(p.inner_text('h1').strip() == 'Guajiragua', 'inicio: título del hero', p.inner_text('h1'))
+    p.wait_for_selector('.hero-map .leaflet-tile', timeout=10000)
+    comprobar(any('World_Imagery' in u for u in peticiones), 'inicio: pide mosaicos satelitales de Esri')
+    comprobar('Esri' in p.inner_text('.ini-hero'), 'inicio: muestra la atribución de Esri')
+    etiquetas = p.locator('.hero-callout')
+    comprobar(etiquetas.count() == 7, 'inicio: 7 etiquetas grandes en el mapa', etiquetas.count())
+    comprobar(p.locator('.hero-small').count() == 4, 'inicio: 4 nombres pequeños en el mapa', p.locator('.hero-small').count())
+    caja = p.locator('.ini-hero').bounding_box()
+    for i in range(etiquetas.count()):
+        b = etiquetas.nth(i).bounding_box()
+        comprobar(b and b['x'] >= caja['x'] and b['x'] + b['width'] <= caja['x'] + caja['width'] and b['y'] >= caja['y'],
+                  f'inicio: etiqueta {i} dentro del mapa', b)
+    filas = p.locator('.muni-tabla tbody tr')
+    comprobar(filas.count() == 11, 'inicio: 11 municipios en la tabla', filas.count())
+    texto = p.inner_text('.muni-panel')
+    comprobar('Uribia' in texto and '29' in texto, 'inicio: Uribia seleccionado al inicio', texto[:80])
+    p.click('.muni-tabla tbody tr:has-text("Riohacha") button')
+    p.wait_for_timeout(200)
+    texto = p.inner_text('.muni-panel')
+    comprobar('Riohacha' in texto and '60' in texto and '272' in texto, 'inicio: tabla cambia el municipio', texto[:120])
+    p.click('.hero-callout:has-text("Albania")')
+    p.wait_for_timeout(200)
+    texto = p.inner_text('.muni-panel')
+    comprobar('Albania' in texto and '82' in texto, 'inicio: etiqueta del mapa cambia el municipio', texto[:80])
+    comprobar(p.locator('.muni-tabla tr[data-sel="true"]').inner_text().startswith('Albania'), 'inicio: fila marcada')
+    cerca = p.locator('#cerca')
+    comprobar(cerca.is_visible(), 'inicio: sección cerca de ti')
+    p.click('#cerca button:has-text("Usar mi ubicación")')
+    p.wait_for_selector('.cercana', timeout=5000)
+    comprobar(p.locator('.cercana').count() == 6, 'inicio: 6 fuentes cercanas', p.locator('.cercana').count())
+    comprobar('km' in p.inner_text('.cercana >> nth=0') or ' m' in p.inner_text('.cercana >> nth=0'), 'inicio: distancia en cada fuente')
+    p.click('.cercana >> nth=0')
+    p.wait_for_selector('[role="dialog"]')
+    comprobar('Qué hacer' in p.inner_text('[role="dialog"]') or 'QUÉ HACER' in p.inner_text('[role="dialog"]'), 'inicio: detalle de la fuente abre')
+    p.keyboard.press('Escape')
+    p.wait_for_timeout(200)
+    comprobar(p.locator('[role="dialog"]').count() == 0, 'inicio: Escape cierra el detalle')
+    p.click('button:has-text("Mostrar más")')
+    comprobar(p.locator('.cercana').count() == 12, 'inicio: mostrar más', p.locator('.cercana').count())
+    qh = p.inner_text('#que-hacer')
+    for t in ['Sin problemas detectados', 'Usar con cuidado', 'No apta para beber', 'Teteros de bebé', 'hierve', 'centro de salud']:
+        comprobar(t.lower() in qh.lower(), f'inicio: qué hacer incluye "{t}"')
+    comprobar(not errores_reales(errores), 'inicio: sin errores', errores_reales(errores)[:3])
+    ctx.close()
+
+    print('— Inicio en celular')
+    ctx, p, errores, _ = abrir(navegador, 390, 844)
+    ir(p, '')
+    p.wait_for_timeout(600)
+    caja = p.locator('.ini-hero').bounding_box()
+    comprobar(caja['height'] >= 500, 'celular: el mapa del inicio tiene altura suficiente', caja['height'])
+    titulo = p.locator('.ini-hero h1').bounding_box()
+    for i in range(p.locator('.hero-callout').count()):
+        b = p.locator('.hero-callout').nth(i).bounding_box()
+        comprobar(b['x'] >= 0 and b['x'] + b['width'] <= 390, f'celular: etiqueta {i} visible a lo ancho', b)
+    p.click('.muni-tabla tbody tr:has-text("Maicao") button')
+    comprobar('Maicao' in p.inner_text('.muni-panel'), 'celular: elegir municipio')
+    ctx.close()
+
+    print('— Información fisicoquímica')
+    ctx, p, errores, peticiones = abrir(navegador, 1440, 900)
+    ir(p, '#/fisicoquimica')
+    kpis = p.inner_text('.kpi-row')
+    for v in ['1.701', '7,33', '267', '374']:
+        comprobar(v in kpis, f'fisico: indicador {v}', kpis[:160])
+    p.wait_for_selector('.map-wrap .leaflet-tile', timeout=10000)
+    comprobar(any('World_Imagery' in u for u in peticiones), 'fisico: mapa satelital')
+    comprobar(p.locator('.map-wrap path.leaflet-interactive').count() >= 11, 'fisico: municipios dibujados', p.locator('.map-wrap path.leaflet-interactive').count())
+    p.locator('.map-wrap path.leaflet-interactive').first.click(force=True)
+    p.wait_for_timeout(300)
+    comprobar('Cerrar' in p.inner_text('main, .app'), 'fisico: clic en el mapa abre el detalle del municipio')
+    comprobar(not errores_reales(errores), 'fisico: sin errores', errores_reales(errores)[:3])
+    ctx.close()
+
+    print('— Tendencias')
+    ctx, p, errores, _ = abrir(navegador, 1440, 900)
+    ir(p, '#/tendencias')
+    tabla = p.inner_text('.comparacion-epocas')
+    for v in ['7,34', '7,21']:
+        comprobar(v in tabla, f'tend: comparación incluye {v}', tabla[:120])
+    p.click('.seg button:has-text("Conductividad")')
+    p.wait_for_timeout(300)
+    comprobar(p.locator('.dumbbell-fila').count() == 11, 'tend: 11 municipios en el gráfico', p.locator('.dumbbell-fila').count())
+    p.click('.seg button:has-text("Curva mensual")')
+    p.wait_for_timeout(300)
+    comprobar(p.locator('svg path').count() > 0, 'tend: curva mensual dibuja')
+    comprobar(not errores_reales(errores), 'tend: sin errores', errores_reales(errores)[:3])
+    ctx.close()
+
+    print('— Alertas')
+    ctx, p, errores, _ = abrir(navegador, 1440, 900)
+    ir(p, '#/alertas')
+    t = p.inner_text('main, .app')
+    comprobar('267' in t and '374' in t, 'alertas: totales por severidad')
+    grupos = p.locator('.al-grupo-head')
+    comprobar(grupos.count() == 11, 'alertas: 11 municipios', grupos.count())
+    grupos.first.click()
+    p.wait_for_timeout(200)
+    comprobar(p.locator('.al-tabla tbody tr').count() > 0, 'alertas: abrir un municipio muestra sus fuentes')
+    p.click('.seg button:has-text("Críticas")')
+    p.wait_for_timeout(200)
+    comprobar('267' in p.inner_text('.al-total'), 'alertas: filtro de críticas', p.inner_text('.al-total'))
+    comprobar(not errores_reales(errores), 'alertas: sin errores', errores_reales(errores)[:3])
+    ctx.close()
+
+    print('— Administración')
+    ctx, p, errores, _ = abrir(navegador, 1440, 900, admin=True)
+    ir(p, '#/administracion')
+    p.fill('input[type="text"], input[autocomplete="username"]', 'admin')
+    p.fill('input[type="password"]', 'clave')
+    p.click('button[type="submit"]')
+    p.wait_for_selector('table', timeout=8000)
+    comprobar(p.locator('table tbody tr').count() >= 10, 'admin: tabla de mediciones')
+    p.fill('input[placeholder^="Buscar"]', 'GJ-00010')
+    p.wait_for_timeout(300)
+    comprobar(p.locator('table tbody tr').count() == 1, 'admin: búsqueda', p.locator('table tbody tr').count())
+    comprobar(not errores_reales(errores), 'admin: sin errores', errores_reales(errores)[:3])
+    ctx.close()
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--solo-generales', action='store_true')
+    ap.add_argument('--capturas')
+    a = ap.parse_args()
+    if a.capturas:
+        os.makedirs(a.capturas, exist_ok=True)
+    srv = servidor()
+    with sync_playwright() as pw:
+        navegador = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'))
+        generales(navegador, a.capturas)
+        if not a.solo_generales:
+            diseno(navegador)
+        navegador.close()
+    srv.shutdown()
+    print(f'\n{pasadas} comprobaciones correctas, {len(fallos)} fallidas')
+    sys.exit(1 if fallos else 0)
+
+if __name__ == '__main__':
+    main()
