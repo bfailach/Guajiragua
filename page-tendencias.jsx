@@ -34,15 +34,15 @@ function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
   const h = padT + filas.length * fila + padB;
   const x = v => padL + (v - lo) / (hi - lo || 1) * (w - padL - padR);
   const nombre = n => movil ? n.replace('San Juan del Cesar', 'S. Juan del Cesar') : n;
-  const SECA = '#c97a2b', HUM = '#2c5fa6';
+  const SECA = '#111111', HUM = '#FFFFFF', HUM_BORDE = '#8A8A8A';
 
   return (
     <div>
       <div className="flex between center" style={{marginBottom:8, flexWrap:'wrap', gap:8}}>
         <div className="legend">
           <span><span className="sw" style={{background:SECA, borderRadius:'50%'}}/>Época seca</span>
-          <span><span className="sw" style={{background:HUM, borderRadius:'50%'}}/>Época de lluvias</span>
-          {ejes.banda && <span><span className="sw" style={{background:'rgba(46,139,87,0.18)'}}/>{ejes.banda.label}</span>}
+          <span><span className="sw" style={{background:HUM, border:'2px solid ' + HUM_BORDE, borderRadius:'50%', boxSizing:'border-box'}}/>Época de lluvias</span>
+          {ejes.banda && <span><span className="sw" style={{background:'rgba(46,125,79,0.18)'}}/>{ejes.banda.label}</span>}
         </div>
         <div className="mono" style={{fontSize:10, color:'var(--text-3)'}}>{conMu(unit)}</div>
       </div>
@@ -50,7 +50,7 @@ function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
            aria-label={`Promedio por municipio en época seca y de lluvias, en ${unit}`}>
         {ejes.banda && (
           <g>
-            <rect x={x(ejes.banda.from)} y={padT} width={x(ejes.banda.to) - x(ejes.banda.from)} height={filas.length * fila} fill="#2e8b57" opacity="0.07" />
+            <rect x={x(ejes.banda.from)} y={padT} width={x(ejes.banda.to) - x(ejes.banda.from)} height={filas.length * fila} fill="#2E7D4F" opacity="0.07" />
           </g>
         )}
         {ticks.map((t, i) => (
@@ -62,13 +62,13 @@ function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
         {filas.map((f, i) => {
           const y = padT + i * fila + fila / 2;
           return (
-            <g key={f.id}>
+            <g key={f.id} className="dumbbell-fila">
               <title>{`${f.name} · seca ${f.seca == null ? 'sin medición' : fmt(f.seca)} · lluvias ${f.hum == null ? 'sin medición' : fmt(f.hum)}`}</title>
               <text x={padL - 10} y={y + 3.5} textAnchor="end" fontSize="11" fill="#0f0f0f">{nombre(f.name)}</text>
               {f.seca != null && f.hum != null && (
-                <line x1={x(f.seca)} y1={y} x2={x(f.hum)} y2={y} stroke="#9a9a9a" strokeWidth="2" />
+                <line x1={x(f.seca)} y1={y} x2={x(f.hum)} y2={y} stroke="#BDBDBD" strokeWidth="2" />
               )}
-              {f.hum  != null && <circle cx={x(f.hum)}  cy={y} r="5.5" fill={HUM}  stroke="#fff" strokeWidth="1.5" />}
+              {f.hum  != null && <circle cx={x(f.hum)}  cy={y} r="5" fill={HUM}  stroke={HUM_BORDE} strokeWidth="2" />}
               {f.seca != null && <circle cx={x(f.seca)} cy={y} r="5.5" fill={SECA} stroke="#fff" strokeWidth="1.5" />}
             </g>
           );
@@ -216,7 +216,7 @@ function PageTendencias() {
             <DualLineChart
               months={GJ.MONTHS}
               seriesA={seriesA} seriesB={seriesB}
-              labelA="Época seca" labelB="Época de lluvias"
+              labelA="Época seca" labelB="Época de lluvias" colorA="#111111" colorB="#8A8A8A"
               unit={variableMeta.unit}
               realIdx={[MES_SECA, MES_HUM]}
               yMin={ejes.yMin} yMax={ejes.yMax} banda={ejes.banda} ticks={ejes.ticks}
@@ -238,7 +238,7 @@ function PageTendencias() {
 
           {/* Valores medidos y diferencia entre épocas */}
           <div className="grid" style={{gridTemplateColumns:'repeat(3, 1fr)', gap:12, marginTop:20}}>
-            <div style={{borderLeft:'2px solid #c97a2b', paddingLeft:12}}>
+            <div style={{borderLeft:'2px solid #111111', paddingLeft:12}}>
               <div className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.1em'}}>MEDICIÓN ÉPOCA SECA</div>
               <div className="mono tabular" style={{fontSize:20, color:'var(--text)', marginTop:4}}>
                 {fmtAnnot(medSeca)}
@@ -246,7 +246,7 @@ function PageTendencias() {
               </div>
               <div style={{fontSize:11, color:'var(--text-2)', marginTop:4}}>{fechaCampana('Seca')} · {zonaLabel}</div>
             </div>
-            <div style={{borderLeft:'2px solid #2c5fa6', paddingLeft:12}}>
+            <div style={{borderLeft:'2px solid #8A8A8A', paddingLeft:12}}>
               <div className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.1em'}}>MEDICIÓN ÉPOCA DE LLUVIAS</div>
               <div className="mono tabular" style={{fontSize:20, color:'var(--text)', marginTop:4}}>
                 {fmtAnnot(medHum)}
@@ -254,7 +254,7 @@ function PageTendencias() {
               </div>
               <div style={{fontSize:11, color:'var(--text-2)', marginTop:4}}>{fechaCampana('Húmeda')} · {zonaLabel}</div>
             </div>
-            <div style={{borderLeft:'2px solid #b5403d', paddingLeft:12}}>
+            <div style={{borderLeft:'2px solid #D4D4D4', paddingLeft:12}}>
               <div className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.1em'}}>DIFERENCIA ENTRE ÉPOCAS</div>
               <div className="mono tabular" style={{fontSize:20, color:'var(--text)', marginTop:4}}>
                 {difPct}
@@ -265,14 +265,14 @@ function PageTendencias() {
         </div>
 
         {/* Comparación entre épocas */}
-        <div className="card card-pad">
+        <div className="card card-pad comparacion-epocas">
           <SecTitle title="Comparación entre épocas" sub={zonaLabel.toUpperCase()} />
           <table className="tbl" style={{marginTop:8}}>
             <thead>
               <tr>
                 <th>Indicador</th>
-                <th className="num" style={{color:'#8a5418'}}>Seca</th>
-                <th className="num" style={{color:'#2c5fa6'}}>Lluvias</th>
+                <th className="num" style={{color:'#111111'}}>Seca</th>
+                <th className="num" style={{color:'#6B6B6B'}}>Lluvias</th>
               </tr>
             </thead>
             <tbody>
@@ -280,7 +280,7 @@ function PageTendencias() {
                 const peor = r.mejorSiSube == null || r.a == null || r.b == null || r.a === r.b ? null
                   : ((r.a > r.b) === r.mejorSiSube ? 'b' : 'a');
                 const celda = (v, cual) => (
-                  <td className="num"><span className="mono tabular" style={{fontWeight: peor === cual ? 600 : 400, color: peor === cual ? '#9a2f2c' : 'var(--text)'}}>
+                  <td className="num"><span className="mono tabular" style={{fontWeight: peor === cual ? 600 : 400, color: peor === cual ? '#A8281C' : 'var(--text)'}}>
                     {v == null ? '—' : r.fmt(v)}
                   </span></td>
                 );
