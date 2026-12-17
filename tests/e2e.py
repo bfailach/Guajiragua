@@ -135,8 +135,8 @@ def diseno(navegador):
     comprobar(any('World_Imagery' in u for u in peticiones), 'inicio: pide mosaicos satelitales de Esri')
     comprobar('Esri' in p.inner_text('.ini-hero'), 'inicio: muestra la atribución de Esri')
     etiquetas = p.locator('.hero-callout')
-    comprobar(etiquetas.count() == 7, 'inicio: 7 etiquetas grandes en el mapa', etiquetas.count())
-    comprobar(p.locator('.hero-small').count() == 4, 'inicio: 4 nombres pequeños en el mapa', p.locator('.hero-small').count())
+    comprobar(etiquetas.count() == 11, 'inicio: 11 etiquetas en el mapa', etiquetas.count())
+    comprobar(p.locator('.hero-lineas line').count() == 11, 'inicio: una línea por etiqueta', p.locator('.hero-lineas line').count())
     caja = p.locator('.ini-hero').bounding_box()
     for i in range(etiquetas.count()):
         b = etiquetas.nth(i).bounding_box()
@@ -147,7 +147,7 @@ def diseno(navegador):
               'inicio: panel del municipio a la derecha, sobre el mapa', panel)
     def cruza(a, b):
         return not (a['x'] + a['width'] <= b['x'] or b['x'] + b['width'] <= a['x'] or a['y'] + a['height'] <= b['y'] or b['y'] + b['height'] <= a['y'])
-    for sel in ['.hero-callout', '.hero-small', '.hero-punto', '.hero-texto', '.hero-leyenda']:
+    for sel in ['.hero-callout', '.hero-punto', '.hero-texto', '.hero-leyenda']:
         for i in range(p.locator(sel).count()):
             b = p.locator(sel).nth(i).bounding_box()
             comprobar(not cruza(panel, b), f'inicio: el panel no tapa {sel} {i}', b)
@@ -196,6 +196,35 @@ def diseno(navegador):
         for i in range(p.locator('.hero-callout').count()):
             c = p.locator('.hero-callout').nth(i).bounding_box()
             comprobar(c['x'] + c['width'] <= b['x'], f'{ancho}×{alto}: etiqueta {i} a la izquierda del panel', c)
+        ctx.close()
+
+    print('— Inicio: etiquetas sin choques en varios tamaños')
+    def cruzan(a, b):
+        return not (a['x'] + a['width'] <= b['x'] or b['x'] + b['width'] <= a['x'] or a['y'] + a['height'] <= b['y'] or b['y'] + b['height'] <= a['y'])
+    for ancho, alto in [(1920, 1032), (1440, 900), (1280, 720), (1024, 768), (390, 844), (375, 667), (360, 740)]:
+        ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        ir(p, '')
+        p.wait_for_timeout(500)
+        cajas = [p.locator('.hero-callout').nth(i).bounding_box() for i in range(p.locator('.hero-callout').count())]
+        nombres = [' '.join(p.locator('.hero-callout').nth(i).inner_text().split()) for i in range(len(cajas))]
+        comprobar(len(cajas) == 11, f'{ancho}×{alto}: 11 etiquetas', len(cajas))
+        comprobar(all(any(c.isalpha() for c in n) for n in nombres), f'{ancho}×{alto}: cada etiqueta lleva el nombre', nombres)
+        hero = p.locator('.ini-hero').bounding_box()
+        otros = [p.locator(s).bounding_box() for s in ['.hero-texto', '.hero-leyenda']]
+        if ancho > 780:
+            otros.append(p.locator('.muni-panel').bounding_box())
+        for i, a in enumerate(cajas):
+            comprobar(a['x'] >= 0 and a['x'] + a['width'] <= ancho and a['y'] >= hero['y'] and a['y'] + a['height'] <= hero['y'] + hero['height'],
+                      f'{ancho}×{alto}: {nombres[i]} dentro del mapa', a)
+            for j in range(i + 1, len(cajas)):
+                comprobar(not cruzan(a, cajas[j]), f'{ancho}×{alto}: {nombres[i]} no choca con {nombres[j]}')
+            for o in otros:
+                comprobar(not cruzan(a, o), f'{ancho}×{alto}: {nombres[i]} no tapa texto, leyenda ni panel', (a, o))
+        if ancho <= 780:
+            fondo = p.evaluate("getComputedStyle(document.querySelector('.ini-hero-envoltura')).backgroundColor")
+            comprobar(fondo not in ('rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)'), f'{ancho}×{alto}: sin franja blanca bajo el mapa', fondo)
+            panel = p.locator('.muni-panel').bounding_box()
+            comprobar(panel['x'] >= 8 and panel['x'] + panel['width'] <= ancho - 8, f'{ancho}×{alto}: el panel deja margen a los lados', panel)
         ctx.close()
 
     print('— Inicio: leyenda y atribución visibles sin desplazarse')

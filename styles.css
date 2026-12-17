@@ -1053,10 +1053,12 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
 .hero-punto { position: absolute; width: 8px; height: 8px; margin: -5px 0 0 -5px; border: 1px solid #ffffff; border-radius: 50%; pointer-events: none !important; }
 .hero-callout {
   position: absolute; transform: translate(-50%, -50%);
-  display: flex; align-items: center; gap: 8px; padding: 7px 10px; min-height: 34px;
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 34px;
   border: 0; border-radius: 3px; background: rgba(255,255,255,0.95); color: #111111;
   font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
 }
+.hero-callout.izq { transform: translate(-100%, -50%); }
+.hero-callout.der { transform: translate(0, -50%); }
 .hero-callout:hover { background: #ffffff; }
 .hero-callout.sel { outline: 2px solid #111111; outline-offset: 0; box-shadow: 0 0 0 4px rgba(255,255,255,0.6); }
 .hero-callout .sw { width: 10px; height: 10px; }
@@ -1147,7 +1149,6 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .ini-hero { aspect-ratio: auto; height: 680px; height: max(560px, min(680px, 100svh)); min-height: 0; max-height: none; }
   .ini-hero .hero-sombra { background: linear-gradient(180deg, rgba(4,9,13,0.8) 0%, rgba(4,9,13,0.55) 40%, rgba(4,9,13,0) 62%); }
   .hero-texto { left: 16px; right: 16px; top: 124px; width: auto; gap: 12px; }
-  .hero-small { display: none; }
   .muni-tabla { min-width: 0; font-size: 14px; }
   .muni-tabla th, .muni-tabla td { padding: 0 8px; }
   .muni-tabla thead th { font-size: 11px; }
@@ -1156,9 +1157,8 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .usos-tabla-caja { display: none; }
   .usos-movil { display: flex !important; }
   .hero-datos, .hero-leyenda > .etq { display: none; }
-  .hero-callout { padding: 5px 7px; min-height: 28px; font-size: 12px; }
-  .hero-callout b { display: none; }
-  .hero-small { font-size: 11px; }
+  .hero-callout { padding: 3px 6px; min-height: 26px; font-size: 11px; gap: 5px; }
+  .hero-callout .sw { width: 8px; height: 8px; }
   .hero-leyenda { left: 16px; bottom: 14px; }
   .ini-hero .leaflet-control-attribution { margin: 0 8px 44px 0 !important; font-size: 10px; }
   .ini-main { padding: 48px 0 48px; gap: 56px; }
@@ -1168,7 +1168,8 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .ini-cerca h2 { font-size: 24px; }
   .ini-cerca .contorno { opacity: 0.18; }
   .ini-notas { grid-template-columns: 1fr; }
-  .muni-panel { position: static; transform: none; width: auto; max-height: none; box-shadow: none; margin: 16px 0 0; padding: 20px; }
+  .ini-hero-envoltura { background: #0b1218; padding-bottom: 12px; }
+  .muni-panel { position: static; transform: none; width: auto; max-height: none; box-shadow: none; margin: 0 12px; padding: 20px; border: 0; }
   .muni-panel .grande b { font-size: 44px; }
   .topnav.sobre-hero { padding: 8px 16px 0; }
   .page-head h1 { font-size: 28px; }
