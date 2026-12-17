@@ -109,9 +109,9 @@ Cada sección tiene su propia dirección, así que el botón Atrás, recargar y 
 
 Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el nombre GUAJIRAGUA de la barra superior. Está dirigida a los habitantes de La Guajira y usa el mismo diseño que el resto de la aplicación:
 
-- **Mapa satelital.** Abre con una imagen satelital de La Guajira (Esri World Imagery) en la que cada municipio lleva una etiqueta con la parte de sus fuentes sin problemas. Al tocar una etiqueta se elige ese municipio.
+- **Mapa satelital.** Abre con una imagen satelital de La Guajira (Esri World Imagery) en la que cada municipio lleva una etiqueta con la parte de sus fuentes sin problemas. Al tocar una etiqueta, su resumen aparece en un panel a la derecha del mapa (en el celular, debajo del mapa).
 
-- **Consulta por municipio.** Una tabla con los 11 municipios y, al lado, un resumen en una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber") y la distribución por estado. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
+- **Consulta por municipio.** Una tabla con los 11 municipios; al elegir uno, la página sube al mapa y muestra su resumen en una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber") y la distribución por estado. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
 - **Fuentes cerca de ti.** Con la ubicación del teléfono, lista las fuentes más cercanas y su estado. El detalle de cada una explica en lenguaje sencillo por qué tiene ese estado, qué hacer con el agua y los valores medidos. La ubicación se usa solo en el navegador y no se envía a ningún servidor.
 - **Qué significa cada estado y qué hacer.** Los estados se presentan como "Sin problemas detectados" (`Apta`), "Usar con cuidado" (`Precaución`) y "No apta para beber" (`Crítico`). No se usa "potable", porque las mediciones no incluyen análisis microbiológico. Por eso la página recomienda hervir el agua de cualquier fuente antes de beberla y aclara que hervir no le quita la sal.
 

@@ -199,7 +199,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
       const w = caja.clientWidth, h = caja.clientHeight;
       const margen = esMovil()
         ? { paddingTopLeft: [24, Math.round(h * 0.42)], paddingBottomRight: [24, 70] }
-        : { paddingTopLeft: [Math.round(w * 0.17), Math.round(h * 0.18)], paddingBottomRight: [Math.round(w * 0.16), Math.round(h * 0.08)] };
+        : { paddingTopLeft: [Math.round(w * 0.20), Math.round(h * 0.16)], paddingBottomRight: [Math.round(w * 0.06) + 380, Math.round(h * 0.08)] };
       map.invalidateSize(false);
       map.fitBounds(INI_LIMITES, { ...margen, animate: false });
     };
@@ -411,6 +411,13 @@ function PageInicio() {
     return munis.some(m => m.id === 'URI') ? 'URI' : (munis[0] && munis[0].id);
   });
   function elegir(id) { setMuni(id); try { localStorage.setItem('gj_muni', id); } catch (e) {} }
+  // Desde la tabla: elige el municipio y sube al mapa, donde está su resumen
+  function verEnMapa(id) {
+    elegir(id);
+    const movil = window.innerWidth <= 780;
+    const el = document.querySelector(movil ? '.muni-panel' : '#mapa-inicio');
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   const sel = munis.find(m => m.id === muni) || munis[0];
   const ultima = iniUltima(fuentes);
   const USOS = ['Beber', 'Cocinar', 'Teteros de bebé', 'Bañarse y lavar'];
@@ -418,7 +425,10 @@ function PageInicio() {
 
   return (
     <>
-      <HeroMapa munis={munis} sel={muni} onSel={elegir} total={fuentes.length} ultima={ultima} />
+      <div className="ini-hero-envoltura" id="mapa-inicio">
+        <HeroMapa munis={munis} sel={muni} onSel={elegir} total={fuentes.length} ultima={ultima} />
+        {sel && <PanelMunicipio m={sel} />}
+      </div>
 
       <div className="ini-main">
         <section aria-labelledby="h-mun">
@@ -443,7 +453,7 @@ function PageInicio() {
                 <tbody>
                   {munis.map(m => (
                     <tr key={m.id} data-sel={m.id === muni ? 'true' : 'false'}>
-                      <th scope="row"><button type="button" aria-pressed={m.id === muni} onClick={() => elegir(m.id)}>{m.name}</button></th>
+                      <th scope="row"><button type="button" aria-pressed={m.id === muni} onClick={() => verEnMapa(m.id)}>{m.name}</button></th>
                       <td className="der mono" style={{ color: 'var(--text-2)' }}>{m.n.toLocaleString('es-CO')}</td>
                       <td>
                         <div className="barra-estado" role="img" aria-label={`${m.a} sin problemas, ${m.w} usar con cuidado, ${m.c} no aptas`}>
@@ -458,7 +468,6 @@ function PageInicio() {
                 </tbody>
               </table>
             </div>
-            {sel && <PanelMunicipio m={sel} />}
           </div>
         </section>
 
