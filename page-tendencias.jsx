@@ -30,7 +30,7 @@ function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
   const lo = Math.floor(lo0 / paso) * paso, hi = Math.ceil(hi0 / paso) * paso;
   const ticks = [];
   for (let t = lo; t <= hi + paso / 2; t += paso) ticks.push(+t.toFixed(6));
-  const w = movil ? 360 : 760, fila = 28, padL = movil ? 104 : 130, padR = 16, padT = 8, padB = 26;
+  const w = movil ? 360 : 760, fila = 28, padL = movil ? 132 : 130, padR = 16, padT = 8, padB = 26;
   const h = padT + filas.length * fila + padB;
   const x = v => padL + (v - lo) / (hi - lo || 1) * (w - padL - padR);
   const nombre = n => movil ? n.replace('San Juan del Cesar', 'S. Juan del Cesar') : n;
@@ -56,7 +56,7 @@ function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={x(t)} y1={padT} x2={x(t)} y2={padT + filas.length * fila} stroke="#d8d8d8" strokeWidth="0.5" strokeDasharray="2 4" />
-            <text x={x(t)} y={h - 8} textAnchor="middle" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#6b6b6b">{fmt(t)}</text>
+            <text x={x(t)} y={h - 8} textAnchor="middle" fontSize={movil ? 12 : 9} fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#6b6b6b">{fmt(t)}</text>
           </g>
         ))}
         {filas.map((f, i) => {
@@ -64,7 +64,7 @@ function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
           return (
             <g key={f.id} className="dumbbell-fila">
               <title>{`${f.name} · seca ${f.seca == null ? 'sin medición' : fmt(f.seca)} · lluvias ${f.hum == null ? 'sin medición' : fmt(f.hum)}`}</title>
-              <text x={padL - 10} y={y + 3.5} textAnchor="end" fontSize="11" fill="#0f0f0f">{nombre(f.name)}</text>
+              <text x={padL - 10} y={y + 4} textAnchor="end" fontSize={movil ? 13 : 11} fill="#111111">{nombre(f.name)}</text>
               {f.seca != null && f.hum != null && (
                 <line x1={x(f.seca)} y1={y} x2={x(f.hum)} y2={y} stroke="#BDBDBD" strokeWidth="2" />
               )}
@@ -187,7 +187,7 @@ function PageTendencias() {
       />
 
       {/* Filter bar */}
-      <div className="card card-pad" style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:16, gap:16, flexWrap:'wrap'}}>
+      <div className="card card-pad tend-filtros" style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:16, gap:16, flexWrap:'wrap'}}>
         <div className="flex center" style={{gap:18}}>
           <span className="mono" style={{fontSize:10, color:'var(--text-3)', letterSpacing:'0.12em', textTransform:'uppercase'}}>Variable</span>
           <Seg options={[{value:'ph',label:'pH'},{value:'sal',label:'Salinidad'},{value:'cond',label:'Conductividad'},{value:'temp',label:'Temperatura'}]} value={variable} onChange={setVariable} />

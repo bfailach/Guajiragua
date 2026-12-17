@@ -9,7 +9,7 @@ function AppFooter() {
   }, []);
 
   return (
-    <footer style={{
+    <footer className="app-footer" style={{
       borderTop: '1px solid var(--border)',
       background: 'var(--surface)',
       marginTop: 32,
@@ -29,7 +29,7 @@ function AppFooter() {
           </div>
         ))}
       </div>
-      <div style={{display:'flex', flexDirection:'column', alignItems:'flex-end', gap:4}}>
+      <div className="app-footer-derecha" style={{display:'flex', flexDirection:'column', alignItems:'flex-end', gap:4}}>
         {/* Badge de conexión al backend */}
         <div style={{display:'flex', alignItems:'center', gap:6}}>
           <div style={{
