@@ -1146,7 +1146,8 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .hero-texto { width: 44%; }
 }
 @media (max-width: 780px) {
-  .ini-hero { aspect-ratio: auto; height: 680px; height: max(560px, min(680px, 100svh)); min-height: 0; max-height: none; }
+  /* En el celular el mapa ocupa toda la pantalla */
+  .ini-hero { aspect-ratio: auto; height: 100vh; height: 100svh; min-height: 540px; max-height: none; }
   .ini-hero .hero-sombra { background: linear-gradient(180deg, rgba(4,9,13,0.8) 0%, rgba(4,9,13,0.55) 40%, rgba(4,9,13,0) 62%); }
   .hero-texto { left: 16px; right: 16px; top: 124px; width: auto; gap: 12px; }
   .muni-tabla { min-width: 0; font-size: 14px; }
@@ -1171,7 +1172,6 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .ini-hero-envoltura { background: #0b1218; padding-bottom: 12px; }
   .muni-panel { position: static; transform: none; width: auto; max-height: none; box-shadow: none; margin: 0 12px; padding: 20px; border: 0; }
   .muni-panel .grande b { font-size: 44px; }
-  .topnav.sobre-hero { padding: 8px 16px 0; }
   .page-head h1 { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
@@ -1179,3 +1179,24 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
 /* Administración: pestañas subrayadas */
 .card > button.nav-item { background: none !important; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 2px !important; margin-right: 24px; color: #6b6b6b; font-size: 14px !important; box-shadow: none; }
 .card > button.nav-item.active { color: #111111; border-bottom-color: #111111; font-weight: 600; }
+
+/* Menú estable: cada sección reserva el ancho de su versión en negrita, así
+   la sección activa no empuja a las demás; y el menú del inicio (sobre el
+   mapa) se alinea igual que el de las demás páginas en pantallas anchas. */
+.lbl-largo[data-texto]::after, .lbl-corto[data-texto]::after {
+  content: attr(data-texto); display: block; height: 0; overflow: hidden; visibility: hidden;
+  font-weight: 600; pointer-events: none; user-select: none;
+}
+.lbl-largo { display: inline-flex; flex-direction: column; }
+.lbl-corto { display: none; }
+.topnav .nav-item { transition: none; }
+@media (min-width: 781px) {
+  .topnav.sobre-hero { padding-left: max(56px, calc((100vw - 1600px) / 2 + 56px)); padding-right: max(56px, calc((100vw - 1600px) / 2 + 56px)); }
+}
+@media (min-width: 781px) and (max-width: 1200px) {
+  .topnav.sobre-hero { padding-left: 32px; padding-right: 32px; }
+}
+@media (max-width: 780px) {
+  .lbl-largo { display: block; }
+  .lbl-corto { display: inline-flex; flex-direction: column; }
+}
