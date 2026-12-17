@@ -184,7 +184,7 @@ function ubicarEtiquetas(munis, pos) {
   const alto = movil ? 26 : 34, sep = movil ? 5 : 10, margen = movil ? 12 : 36;
   const nombre = n => movil && n === 'San Juan del Cesar' ? 'San Juan' : n;
   const ancho = m => Math.round((movil ? 40 : 66) + nombre(m.name).length * (movil ? 6.1 : 7.6));
-  const panelIzq = movil ? w - 8 : w - w * 0.045 - 340 - 20;
+  const panelIzq = movil ? w - 8 : (pos.panelIzq || w - 56 - 340) - 20;
   const base = munis.map(m => {
     const [x, y] = pts[m.id] || [0, 0];
     return { ...m, x, y, corto: nombre(m.name), lado: INI_LADO[m.id] || 'der', ancho: ancho(m) };
@@ -243,7 +243,8 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
       const w = caja.clientWidth, h = caja.clientHeight, pts = {};
       munis.forEach(m => { const p = map ? map.latLngToContainerPoint([m.lat, m.lon]) : lineal(m, w, h); pts[m.id] = [p.x, p.y]; });
       const t = textoRef.current;
-      setPos({ w, h, pts, textoAbajo: t ? t.offsetTop + t.offsetHeight : 0, textoDerecha: t ? t.offsetLeft + t.offsetWidth : 0 });
+      const panel = document.querySelector('.muni-panel');
+      setPos({ w, h, pts, textoAbajo: t ? t.offsetTop + t.offsetHeight : 0, textoDerecha: t ? t.offsetLeft + t.offsetWidth : 0, panelIzq: panel ? panel.offsetLeft : 0 });
     };
     const encuadrar = () => {
       if (!map) return;

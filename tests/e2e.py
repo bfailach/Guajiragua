@@ -252,6 +252,24 @@ def diseno(navegador):
             comprobar(panel['x'] <= 0.5 and panel['width'] >= ancho - 1, f'{ancho}×{alto}: el resumen ocupa todo el ancho', panel)
         ctx.close()
 
+    print('— Margen izquierdo común en escritorio')
+    for ancho, alto in [(1920, 1032), (1440, 900), (1100, 800)]:
+        ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        ir(p, '')
+        p.wait_for_timeout(500)
+        marca = p.locator('.topnav .brand-logo').bounding_box()['x']
+        titulo = p.locator('.ini-hero h1').bounding_box()['x']
+        leyenda = p.locator('.hero-leyenda').bounding_box()['x']
+        panel = p.locator('.muni-panel').bounding_box()
+        derecha = ancho - (panel['x'] + panel['width'])
+        borde = 56 if ancho > 1200 else 32
+        comprobar(abs(marca - borde) <= 2, f'{ancho}: el nombre del menú está al borde izquierdo', marca)
+        comprobar(abs(titulo - marca) <= 6 and abs(leyenda - marca) <= 2, f'{ancho}: nombre, título y leyenda alineados', (marca, titulo, leyenda))
+        comprobar(abs(derecha - borde) <= 2, f'{ancho}: el resumen deja el mismo margen a la derecha', derecha)
+        ir(p, '#/alertas')
+        comprobar(abs(p.locator('.topnav .brand-logo').bounding_box()['x'] - borde) <= 2, f'{ancho}: el nombre no se mueve en otras páginas')
+        ctx.close()
+
     print('— Inicio: leyenda y atribución visibles sin desplazarse')
     for ancho, alto in [(1920, 1032), (1440, 900), (1280, 720), (390, 844), (375, 667)]:
         ctx, p, errores, _ = abrir(navegador, ancho, alto)
