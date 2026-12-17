@@ -954,11 +954,16 @@ textarea:focus-visible, [tabindex]:focus-visible {
 }
 body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; background: #ffffff; overflow-x: clip; }
 
-/* Menú */
-.topnav { background: rgba(255,255,255,0.94); height: 64px; }
-.topnav .nav-item { font-size: 14px; color: #6b6b6b; }
+/* Menú (en el celular conserva sus dos filas: nombre arriba y secciones debajo) */
+.topnav { background: rgba(255,255,255,0.94); }
+.topnav .nav-item { color: #6b6b6b; }
 .topnav .nav-item.active { color: #111111; font-weight: 600; }
-.topnav .nav-item.active::after { bottom: -19px; background: #111111; }
+.topnav .nav-item.active::after { background: #111111; }
+@media (min-width: 781px) {
+  .topnav { height: 64px; }
+  .topnav .nav-item { font-size: 14px; }
+  .topnav .nav-item.active::after { bottom: -14px; }
+}
 
 /* Encabezado de página */
 .page-head { margin: 8px 0 24px; }
