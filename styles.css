@@ -1146,7 +1146,8 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .hero-texto { width: 44%; }
 }
 @media (max-width: 780px) {
-  .ini-hero { aspect-ratio: auto; height: 680px; height: max(560px, min(680px, 100svh)); min-height: 0; max-height: none; }
+  /* En el celular el mapa ocupa toda la pantalla */
+  .ini-hero { aspect-ratio: auto; height: 100vh; height: 100svh; min-height: 540px; max-height: none; }
   .ini-hero .hero-sombra { background: linear-gradient(180deg, rgba(4,9,13,0.8) 0%, rgba(4,9,13,0.55) 40%, rgba(4,9,13,0) 62%); }
   .hero-texto { left: 16px; right: 16px; top: 124px; width: auto; gap: 12px; }
   .muni-tabla { min-width: 0; font-size: 14px; }
