@@ -56,7 +56,7 @@ function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={x(t)} y1={padT} x2={x(t)} y2={padT + filas.length * fila} stroke="#d8d8d8" strokeWidth="0.5" strokeDasharray="2 4" />
-            <text x={x(t)} y={h - 8} textAnchor="middle" fontSize="9" fontFamily="JetBrains Mono, monospace" fill="#6b6b6b">{fmt(t)}</text>
+            <text x={x(t)} y={h - 8} textAnchor="middle" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#6b6b6b">{fmt(t)}</text>
           </g>
         ))}
         {filas.map((f, i) => {

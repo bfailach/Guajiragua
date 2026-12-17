@@ -662,7 +662,7 @@ function DateField({ label, value }) {
       <input type="date" defaultValue={value} style={{
         background:'#ffffff', border:'1px solid var(--border-2)', borderRadius:3,
         padding:'7px 10px', color:'var(--text)', fontSize:12,
-        fontFamily:'SF Mono, ui-monospace, JetBrains Mono, Menlo, Monaco, monospace',
+        fontFamily:'JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace',
       }}/>
     </div>
   );

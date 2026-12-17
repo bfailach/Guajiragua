@@ -63,16 +63,16 @@ function DetailModal({ point, onClose }) {
             <tbody>
               {rows.map(([k, v]) => (
                 <tr key={k}>
-                  <td style={{padding:'7px 0', color:'var(--text-3)', fontFamily:'ui-monospace,monospace', fontSize:10.5, letterSpacing:'0.08em', textTransform:'uppercase', borderBottom:'1px solid var(--border)', paddingRight:16, whiteSpace:'nowrap'}}>{k}</td>
+                  <td style={{padding:'7px 0', color:'var(--text-3)', fontFamily:'JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace', fontSize:10.5, letterSpacing:'0.08em', textTransform:'uppercase', borderBottom:'1px solid var(--border)', paddingRight:16, whiteSpace:'nowrap'}}>{k}</td>
                   <td style={{padding:'7px 0', color:'var(--text)', borderBottom:'1px solid var(--border)'}}>{v}</td>
                 </tr>
               ))}
               <tr>
-                <td style={{padding:'7px 0', color:'var(--text-3)', fontFamily:'ui-monospace,monospace', fontSize:10.5, letterSpacing:'0.08em', textTransform:'uppercase', paddingRight:16}}>Estado</td>
+                <td style={{padding:'7px 0', color:'var(--text-3)', fontFamily:'JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace', fontSize:10.5, letterSpacing:'0.08em', textTransform:'uppercase', paddingRight:16}}>Estado</td>
                 <td style={{padding:'7px 0'}}><StatusPill estado={point.estado} /></td>
               </tr>
               <tr>
-                <td style={{padding:'7px 0', color:'var(--text-3)', fontFamily:'ui-monospace,monospace', fontSize:10.5, letterSpacing:'0.08em', textTransform:'uppercase', paddingRight:16}}>Activo</td>
+                <td style={{padding:'7px 0', color:'var(--text-3)', fontFamily:'JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace', fontSize:10.5, letterSpacing:'0.08em', textTransform:'uppercase', paddingRight:16}}>Activo</td>
                 <td style={{padding:'7px 0'}}>
                   <span className={'pill ' + (point.activo ? 'good' : 'bad')}>{point.activo ? 'SÍ' : 'NO'}</span>
                 </td>

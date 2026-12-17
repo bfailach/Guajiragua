@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/marca/guajiragua-logo-oscuro.svg">
-    <img src="docs/marca/guajiragua-logo.svg" alt="Guajiragua" height="56">
+    <img src="docs/marca/guajiragua-logo.svg" alt="Guajiragua" height="48">
   </picture>
 </p>
 
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-1d9bb0?style=flat-square" alt="Licencia MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-0f0f0f?style=flat-square" alt="Licencia MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-0f0f0f?style=flat-square" alt="Python 3.10 o superior">
   <img src="https://img.shields.io/badge/FastAPI-0.115-0f0f0f?style=flat-square" alt="FastAPI 0.115">
   <img src="https://img.shields.io/badge/React-18-0f0f0f?style=flat-square" alt="React 18">
@@ -195,6 +195,7 @@ Indicadores usados en los reportes (la interfaz muestra en su lugar los valores 
 ```
 .
 ├── index.html               Punto de entrada del frontend
+├── logo.svg                 Logotipo de la barra superior
 ├── favicon.svg              Ícono del sitio
 ├── apple-touch-icon.png     Ícono para la pantalla de inicio del teléfono
 ├── config.js                URL de la API según el entorno (local o producción)
@@ -377,7 +378,11 @@ Los cambios en las reglas de clasificación (`api/calidad.py` y `mock-data.jsx`)
 
 ## Marca
 
-Los archivos del logotipo están en [`docs/marca`](docs/marca): el ícono, el logotipo horizontal para fondo claro y oscuro, y una imagen de 1280 × 640 para la vista previa del repositorio en redes. El ícono representa una red de puntos de monitoreo; la fila inferior, en turquesa (`#1d9bb0`), es el agua subterránea.
+El logotipo es el nombre, sin símbolo, en Inter Display Bold con espaciado cerrado. Para tamaños pequeños, como el ícono del sitio, se usa la "g" sobre fondo negro.
+
+La aplicación usa Public Sans para el texto y JetBrains Mono para cifras, códigos y etiquetas.
+
+Los archivos están en [`docs/marca`](docs/marca): el logotipo para fondo claro y oscuro, el ícono y una imagen de 1280 × 640 para la vista previa del repositorio en redes. Las letras están convertidas en trazos, así que no necesitan la fuente instalada.
 
 ## Licencia
 

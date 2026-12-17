@@ -218,7 +218,7 @@ function statusBoxStyle() {
   return {
     position:'absolute', top:8, right:8, zIndex:1000,
     background:'#ffffff', border:'1px solid #cccccc', borderRadius:3,
-    padding:'6px 10px', fontFamily:'SF Mono, ui-monospace, JetBrains Mono, Menlo, Monaco, monospace',
+    padding:'6px 10px', fontFamily:'JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace',
     fontSize:10, color:'#6b6b6b', letterSpacing:'0.06em',
   };
 }

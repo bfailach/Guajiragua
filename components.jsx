@@ -39,14 +39,7 @@ function TopNav({ page }) {
     <nav className="topnav" aria-label="Secciones">
       <a href={ruta('inicio')} className="brand" aria-label="Guajiragua, inicio">
         <div className="brand-mark">
-          <svg className="brand-icon" viewBox="0 0 60 60" aria-hidden="true" focusable="false">
-            <rect width="60" height="60" rx="6" fill="#0f0f0f" />
-            {[0, 1, 2].map(f => [0, 1, 2].map(c => (
-              <rect key={f + '-' + c} x={11 + c * 14} y={11 + f * 14} width="10" height="10" rx="2"
-                    fill={f === 2 ? '#1d9bb0' : '#fff'} />
-            )))}
-          </svg>
-          <span className="brand-name">GUAJIRAGUA</span>
+          <img className="brand-logo" src="logo.svg" alt="Guajiragua" width="100" height="22" />
         </div>
       </a>
       <div className="nav-links">
@@ -373,7 +366,7 @@ function Heatmap({ rows, cols, getValue, format = v => v, nivel = () => null }) 
                   <div title={titulo(r, c, v)} style={{
                     ...estilo(v, c),
                     padding: '10px 0',
-                    fontFamily: 'SF Mono, ui-monospace, JetBrains Mono, Menlo, Monaco, monospace',
+                    fontFamily: 'JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace',
                     fontSize: 12,
                     borderRadius: 2,
                   }}>{texto(v, c)}</div>
@@ -435,7 +428,7 @@ function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c9
     grid.push(
       <g key={i}>
         <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="#d8d8d8" strokeWidth="0.5" strokeDasharray="2 4" />
-        <text x={padL - 8} y={y + 3} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, monospace" fill="#6b6b6b">{tickFormat ? tickFormat(v) : GJ.fmtNum(v, 2)}</text>
+        <text x={padL - 8} y={y + 3} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#6b6b6b">{tickFormat ? tickFormat(v) : GJ.fmtNum(v, 2)}</text>
       </g>
     );
   }
@@ -461,7 +454,7 @@ function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c9
           return (
             <g>
               <rect x={padL} y={y1} width={w - padL - padR} height={Math.max(0, y2 - y1)} fill="#2e8b57" opacity="0.07" />
-              <text x={w - padR - 4} y={y1 + 11} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, monospace" fill="#1d6b3f">{banda.label}</text>
+              <text x={w - padR - 4} y={y1 + 11} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#1d6b3f">{banda.label}</text>
             </g>
           );
         })()}
@@ -471,7 +464,7 @@ function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#c9
           {line(seriesB, colorB)}
         </g>
         {months.map((m, i) => (
-          <text key={m} x={padL + i * step} y={h - 8} textAnchor="middle" fontSize="9" fontFamily="JetBrains Mono, monospace"
+          <text key={m} x={padL + i * step} y={h - 8} textAnchor="middle" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace"
                 fill={hayEstimados && esReal(i) ? '#0f0f0f' : '#6b6b6b'} fontWeight={hayEstimados && esReal(i) ? 700 : 400}>{m}</text>
         ))}
       </svg>
