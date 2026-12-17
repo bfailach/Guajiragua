@@ -108,6 +108,16 @@ def generales(navegador, capturas):
             comprobar(len(h1.strip()) > 3, f'{nombre} {id_}: tiene título', h1)
             desborde = p.evaluate('document.documentElement.scrollWidth - window.innerWidth')
             comprobar(desborde <= 1, f'{nombre} {id_}: sin desplazamiento horizontal', f'{desborde}px de más')
+            menu = p.locator('.topnav').bounding_box()
+            for item in range(p.locator('.topnav .nav-item').count()):
+                b = p.locator('.topnav .nav-item').nth(item).bounding_box()
+                comprobar(b['y'] >= menu['y'] - 1 and b['y'] + b['height'] <= menu['y'] + menu['height'] + 1,
+                          f'{nombre} {id_}: sección {item} del menú dentro de la barra', (b, menu))
+            if id_ != 'inicio':
+                cabeza = p.locator('.page-head').first.bounding_box()
+                comprobar(cabeza['y'] >= menu['y'] + menu['height'], f'{nombre} {id_}: el menú no tapa el encabezado', (menu, cabeza))
+                raya = p.evaluate("(() => { const a = document.querySelector('.topnav .nav-item.active'); const r = a.getBoundingClientRect(); const s = getComputedStyle(a, '::after'); return r.bottom - parseFloat(s.bottom || 0) })()")
+                comprobar(raya <= menu['y'] + menu['height'] + 1, f'{nombre} {id_}: la raya de la sección activa queda en el menú', raya)
             activo = p.locator('.topnav .nav-item.active').count()
             comprobar(activo == 1, f'{nombre} {id_}: una sección activa en el menú', activo)
             if capturas:
@@ -132,6 +142,15 @@ def diseno(navegador):
         b = etiquetas.nth(i).bounding_box()
         comprobar(b and b['x'] >= caja['x'] and b['x'] + b['width'] <= caja['x'] + caja['width'] and b['y'] >= caja['y'],
                   f'inicio: etiqueta {i} dentro del mapa', b)
+    panel = p.locator('.muni-panel').bounding_box()
+    comprobar(panel['x'] > caja['x'] + caja['width'] * 0.6 and panel['y'] + panel['height'] <= caja['y'] + caja['height'],
+              'inicio: panel del municipio a la derecha, sobre el mapa', panel)
+    def cruza(a, b):
+        return not (a['x'] + a['width'] <= b['x'] or b['x'] + b['width'] <= a['x'] or a['y'] + a['height'] <= b['y'] or b['y'] + b['height'] <= a['y'])
+    for sel in ['.hero-callout', '.hero-small', '.hero-punto', '.hero-texto', '.hero-leyenda']:
+        for i in range(p.locator(sel).count()):
+            b = p.locator(sel).nth(i).bounding_box()
+            comprobar(not cruza(panel, b), f'inicio: el panel no tapa {sel} {i}', b)
     filas = p.locator('.muni-tabla tbody tr')
     comprobar(filas.count() == 11, 'inicio: 11 municipios en la tabla', filas.count())
     texto = p.inner_text('.muni-panel')
@@ -164,6 +183,32 @@ def diseno(navegador):
         comprobar(t.lower() in qh.lower(), f'inicio: qué hacer incluye "{t}"')
     comprobar(not errores_reales(errores), 'inicio: sin errores', errores_reales(errores)[:3])
     ctx.close()
+
+    print('— Inicio: panel junto al borde derecho del mapa en pantallas anchas')
+    for ancho, alto in [(1920, 1032), (1280, 720)]:
+        ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        ir(p, '')
+        p.wait_for_timeout(500)
+        b = p.locator('.muni-panel').bounding_box()
+        derecha = ancho - (b['x'] + b['width'])
+        comprobar(derecha <= ancho * 0.06, f'{ancho}×{alto}: panel pegado a la derecha', derecha)
+        comprobar(b['y'] >= 64 and b['y'] + b['height'] <= alto, f'{ancho}×{alto}: panel entero en la primera pantalla', b)
+        for i in range(p.locator('.hero-callout').count()):
+            c = p.locator('.hero-callout').nth(i).bounding_box()
+            comprobar(c['x'] + c['width'] <= b['x'], f'{ancho}×{alto}: etiqueta {i} a la izquierda del panel', c)
+        ctx.close()
+
+    print('— Inicio: leyenda y atribución visibles sin desplazarse')
+    for ancho, alto in [(1920, 1032), (1440, 900), (1280, 720), (390, 844), (375, 667)]:
+        ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        ir(p, '')
+        p.wait_for_timeout(500)
+        for sel, nombre in [('.hero-leyenda', 'leyenda'), ('.ini-hero .leaflet-control-attribution', 'atribución')]:
+            b = p.locator(sel).bounding_box()
+            comprobar(b and b['y'] >= 0 and b['y'] + b['height'] <= alto and b['x'] + b['width'] <= ancho,
+                      f'{ancho}×{alto}: {nombre} visible en la primera pantalla', b)
+        comprobar('Esri' in p.inner_text('.ini-hero .leaflet-control-attribution'), f'{ancho}×{alto}: atribución completa')
+        ctx.close()
 
     print('— Inicio en celular')
     ctx, p, errores, _ = abrir(navegador, 390, 844)
