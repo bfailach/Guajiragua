@@ -244,10 +244,30 @@ def diseno(navegador):
                 comprobar(not cruzan(a, o), f'{ancho}×{alto}: {nombres[i]} no tapa texto, leyenda ni panel', (a, o))
         if ancho <= 780:
             comprobar(abs(hero['height'] - max(alto, 540)) <= 2, f'{ancho}×{alto}: el mapa ocupa toda la pantalla', hero['height'])
+            # Bajo el mapa, el resumen va sobre fondo blanco de lado a lado, sin franjas oscuras
             fondo = p.evaluate("getComputedStyle(document.querySelector('.ini-hero-envoltura')).backgroundColor")
-            comprobar(fondo not in ('rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)'), f'{ancho}×{alto}: sin franja blanca bajo el mapa', fondo)
+            comprobar(fondo == 'rgb(255, 255, 255)', f'{ancho}×{alto}: fondo blanco bajo el mapa', fondo)
             panel = p.locator('.muni-panel').bounding_box()
-            comprobar(panel['x'] >= 8 and panel['x'] + panel['width'] <= ancho - 8, f'{ancho}×{alto}: el panel deja margen a los lados', panel)
+            comprobar(abs(panel['y'] - (hero['y'] + hero['height'])) <= 1, f'{ancho}×{alto}: el resumen empieza justo debajo del mapa', (panel, hero))
+            comprobar(panel['x'] <= 0.5 and panel['width'] >= ancho - 1, f'{ancho}×{alto}: el resumen ocupa todo el ancho', panel)
+        ctx.close()
+
+    print('— Margen izquierdo común en escritorio')
+    for ancho, alto in [(1920, 1032), (1440, 900), (1100, 800)]:
+        ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        ir(p, '')
+        p.wait_for_timeout(500)
+        marca = p.locator('.topnav .brand-logo').bounding_box()['x']
+        titulo = p.locator('.ini-hero h1').bounding_box()['x']
+        leyenda = p.locator('.hero-leyenda').bounding_box()['x']
+        panel = p.locator('.muni-panel').bounding_box()
+        derecha = ancho - (panel['x'] + panel['width'])
+        borde = 56 if ancho > 1200 else 32
+        comprobar(abs(marca - borde) <= 2, f'{ancho}: el nombre del menú está al borde izquierdo', marca)
+        comprobar(abs(titulo - marca) <= 6 and abs(leyenda - marca) <= 2, f'{ancho}: nombre, título y leyenda alineados', (marca, titulo, leyenda))
+        comprobar(abs(derecha - borde) <= 2, f'{ancho}: el resumen deja el mismo margen a la derecha', derecha)
+        ir(p, '#/alertas')
+        comprobar(abs(p.locator('.topnav .brand-logo').bounding_box()['x'] - borde) <= 2, f'{ancho}: el nombre no se mueve en otras páginas')
         ctx.close()
 
     print('— Inicio: leyenda y atribución visibles sin desplazarse')
