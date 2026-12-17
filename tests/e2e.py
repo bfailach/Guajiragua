@@ -132,6 +132,15 @@ def diseno(navegador):
         b = etiquetas.nth(i).bounding_box()
         comprobar(b and b['x'] >= caja['x'] and b['x'] + b['width'] <= caja['x'] + caja['width'] and b['y'] >= caja['y'],
                   f'inicio: etiqueta {i} dentro del mapa', b)
+    panel = p.locator('.muni-panel').bounding_box()
+    comprobar(panel['x'] > caja['x'] + caja['width'] * 0.6 and panel['y'] + panel['height'] <= caja['y'] + caja['height'],
+              'inicio: panel del municipio a la derecha, sobre el mapa', panel)
+    def cruza(a, b):
+        return not (a['x'] + a['width'] <= b['x'] or b['x'] + b['width'] <= a['x'] or a['y'] + a['height'] <= b['y'] or b['y'] + b['height'] <= a['y'])
+    for sel in ['.hero-callout', '.hero-small', '.hero-punto', '.hero-texto', '.hero-leyenda']:
+        for i in range(p.locator(sel).count()):
+            b = p.locator(sel).nth(i).bounding_box()
+            comprobar(not cruza(panel, b), f'inicio: el panel no tapa {sel} {i}', b)
     filas = p.locator('.muni-tabla tbody tr')
     comprobar(filas.count() == 11, 'inicio: 11 municipios en la tabla', filas.count())
     texto = p.inner_text('.muni-panel')
@@ -164,6 +173,20 @@ def diseno(navegador):
         comprobar(t.lower() in qh.lower(), f'inicio: qué hacer incluye "{t}"')
     comprobar(not errores_reales(errores), 'inicio: sin errores', errores_reales(errores)[:3])
     ctx.close()
+
+    print('— Inicio: panel junto al borde derecho del mapa en pantallas anchas')
+    for ancho, alto in [(1920, 1032), (1280, 720)]:
+        ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        ir(p, '')
+        p.wait_for_timeout(500)
+        b = p.locator('.muni-panel').bounding_box()
+        derecha = ancho - (b['x'] + b['width'])
+        comprobar(derecha <= ancho * 0.06, f'{ancho}×{alto}: panel pegado a la derecha', derecha)
+        comprobar(b['y'] >= 64 and b['y'] + b['height'] <= alto, f'{ancho}×{alto}: panel entero en la primera pantalla', b)
+        for i in range(p.locator('.hero-callout').count()):
+            c = p.locator('.hero-callout').nth(i).bounding_box()
+            comprobar(c['x'] + c['width'] <= b['x'], f'{ancho}×{alto}: etiqueta {i} a la izquierda del panel', c)
+        ctx.close()
 
     print('— Inicio: leyenda y atribución visibles sin desplazarse')
     for ancho, alto in [(1920, 1032), (1440, 900), (1280, 720), (390, 844), (375, 667)]:
