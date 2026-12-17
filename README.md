@@ -32,7 +32,7 @@ La bodega de datos sigue la metodología de modelado dimensional de Kimball.
 
 ## Funcionalidades
 
-- **Consulta para la comunidad.** Estado del agua por municipio y fuentes cercanas según la ubicación del teléfono, con recomendaciones en lenguaje sencillo.
+- **Consulta para la comunidad.** Mapa satelital del departamento con el estado del agua de cada municipio, consulta por municipio y fuentes cercanas según la ubicación del teléfono, con recomendaciones en lenguaje sencillo.
 - **Información fisicoquímica.** Mapa por municipio, indicadores y detalle de pH, conductividad, salinidad, temperatura y sólidos disueltos.
 - **Tendencias.** Comparación entre época seca y época de lluvias por municipio.
 - **Alertas.** Clasificación de cada fuente como `Apta`, `Precaución` o `Crítico` según umbrales documentados.
@@ -88,7 +88,8 @@ La bodega de datos sigue la metodología de modelado dimensional de Kimball.
 | Bodega de datos | PostgreSQL en Supabase | `api/schema.sql`, `api/create_functions.sql` |
 | Carga de datos | Python, cliente Supabase | `api/load_to_supabase.py`, `api/migraciones/` |
 | API | Python 3, FastAPI, Uvicorn | `api/` |
-| Frontend | React 18, Leaflet, SheetJS; compilado con esbuild para producción | raíz del repositorio (`build.mjs` genera `dist/`) |
+| Frontend | React 18, Leaflet con imágenes satelitales de Esri (World Imagery), SheetJS; compilado con esbuild para producción | raíz del repositorio (`build.mjs` genera `dist/`) |
+| Pruebas | Python, Playwright, Chrome sin ventana | `tests/e2e.py` |
 | ETL de referencia | Python, pandas | `etl/etl_guajira.py` |
 
 Mientras se descargan los archivos, la página muestra un esqueleto con su estructura. La app aparece de inmediato con la copia de datos incluida (`real-data.js`) y no espera al servidor, que en el plan gratuito de Render puede tardar hasta 35 segundos en despertar. En segundo plano consulta `GET /api/health` y descarga las mediciones paginadas desde `GET /api/puntos`; si llegan y son distintas de la copia, actualiza los datos. El pie de página indica el origen (`DATOS EN VIVO` o `COPIA DE LOS DATOS INCLUIDA EN LA APP`).
@@ -107,13 +108,15 @@ Cada sección tiene su propia dirección, así que el botón Atrás, recargar y 
 
 ## Página de inicio
 
-Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el nombre GUAJIRAGUA de la barra superior. Está dirigida a los habitantes de La Guajira y usa el mismo diseño que el resto de la aplicación:
+Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el nombre Guajiragua del menú. Está dirigida a los habitantes de La Guajira:
 
-- **Mapa satelital.** Abre con una imagen satelital de La Guajira (Esri World Imagery) en la que cada municipio lleva una etiqueta con la parte de sus fuentes sin problemas. Al tocar una etiqueta, su resumen aparece en un panel a la derecha del mapa (en el celular, debajo del mapa).
+- **Mapa satelital.** Ocupa la primera pantalla: una imagen satelital de La Guajira (Esri World Imagery) con los límites de los municipios y una etiqueta por cada uno de los 11, unida a su punto por una línea. La etiqueta muestra la parte de sus fuentes sin problemas detectados, en verde (70 % o más), naranja (45–69 %) o rojo (menos de 45 %). Las etiquetas se reparten en dos columnas a los lados del departamento para que ninguna tape a otra, ni al título, la leyenda o el resumen. Fuera del departamento la imagen se oscurece. El mapa no pasa del alto de la ventana, así que la leyenda y la atribución de las imágenes se ven sin desplazarse.
+- **Resumen del municipio.** Al tocar una etiqueta, su resumen aparece en un panel a la derecha del mapa: la parte de fuentes sin problemas, una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber"), el número de fuentes en cada estado y un botón para buscar las fuentes cercanas. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
+- **Tabla de municipios.** Los 11 municipios con su número de fuentes, una barra con la distribución por estado y la parte sin problemas. Al elegir uno, la página sube al mapa con su resumen.
+- **Fuentes cerca de ti.** Con la ubicación del teléfono, lista las fuentes más cercanas, su distancia y su estado, e indica a qué distancia está la fuente sin problemas más cercana. El detalle de cada una explica en lenguaje sencillo por qué tiene ese estado, qué hacer con el agua y los valores medidos. La ubicación se usa solo en el navegador y no se envía a ningún servidor.
+- **Qué hacer con el agua.** Una tabla con los usos (beber, cocinar, teteros de bebé, bañarse y lavar) según el estado de la fuente, presentados como "Sin problemas detectados" (`Apta`), "Usar con cuidado" (`Precaución`) y "No apta para beber" (`Crítico`). No se usa "potable", porque las mediciones no incluyen análisis microbiológico. Por eso la página recomienda hervir el agua de cualquier fuente antes de beberla, aclara que hervir no le quita la sal e indica acudir al centro de salud si alguien se enferma.
 
-- **Consulta por municipio.** Una tabla con los 11 municipios; al elegir uno, la página sube al mapa y muestra su resumen en una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber") y la distribución por estado. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
-- **Fuentes cerca de ti.** Con la ubicación del teléfono, lista las fuentes más cercanas y su estado. El detalle de cada una explica en lenguaje sencillo por qué tiene ese estado, qué hacer con el agua y los valores medidos. La ubicación se usa solo en el navegador y no se envía a ningún servidor.
-- **Qué significa cada estado y qué hacer.** Los estados se presentan como "Sin problemas detectados" (`Apta`), "Usar con cuidado" (`Precaución`) y "No apta para beber" (`Crítico`). No se usa "potable", porque las mediciones no incluyen análisis microbiológico. Por eso la página recomienda hervir el agua de cualquier fuente antes de beberla y aclara que hervir no le quita la sal.
+**En el celular.** El mapa ocupa toda la pantalla y las etiquetas muestran nombre y porcentaje (San Juan del Cesar se abrevia a "San Juan"). El resumen del municipio queda debajo del mapa, la tabla de qué hacer se muestra como una tarjeta por estado y el detalle de una fuente sube desde abajo, a todo el ancho.
 
 ## Datos
 
@@ -207,6 +210,7 @@ Indicadores usados en los reportes (la interfaz muestra en su lugar los valores 
 ├── components.jsx           Componentes compartidos de la interfaz
 ├── map-guajira.jsx          Mapa por municipio (Leaflet)
 ├── guajira-municipios.geojson  Contornos de los municipios de La Guajira para el mapa
+├── guajira-contorno.png     Contorno del departamento, fondo de la sección de fuentes cercanas
 ├── page-inicio.jsx          Página: inicio, información para los habitantes
 ├── page-fisicoquimica.jsx   Página: información fisicoquímica
 ├── page-tendencias.jsx      Página: análisis de tendencias
@@ -236,6 +240,8 @@ Indicadores usados en los reportes (la interfaz muestra en su lugar los valores 
 │   └── .env.example
 ├── etl/
 │   └── etl_guajira.py       Pipeline ETL de referencia (extracción, transformación, carga a Excel)
+├── tests/
+│   └── e2e.py               Pruebas de extremo a extremo del frontend compilado
 └── docs/
     ├── modelo/              Diagrama del modelo estrella (draw.io y HTML)
     ├── marca/               Logotipo, ícono y vista previa para redes
@@ -297,13 +303,23 @@ python -m http.server 3001 -d dist
 
 `build.mjs` toma el orden de los scripts de `index.html`; un archivo `.jsx` nuevo solo necesita agregarse ahí.
 
-**Pruebas.** `tests/e2e.py` abre la versión compilada en un navegador sin ventana y revisa cada sección en escritorio y en celular: que cargue sin errores, que no haya desplazamiento horizontal y que funcionen la elección de municipio, las fuentes cercanas, el mapa, los filtros de alertas y el acceso de administración. La red queda aislada: la API, los mosaicos del mapa y las fuentes tipográficas se simulan.
+**Pruebas.** `tests/e2e.py` abre la versión compilada en Chrome sin ventana y hace cerca de mil comprobaciones en escritorio y en celular:
+
+- cada sección carga sin errores de JavaScript y sin desplazamiento horizontal;
+- el menú no se mueve al cambiar de sección, cada sección cabe en la barra y el menú no tapa el encabezado;
+- en el inicio, en siete tamaños de pantalla: las 11 etiquetas del mapa con su nombre y su línea, sin chocar entre sí ni con el título, la leyenda o el resumen; la leyenda y la atribución visibles sin desplazarse; el nombre del menú, el título y la leyenda alineados;
+- la elección de municipio desde el mapa y desde la tabla, las fuentes cercanas con una ubicación simulada, el detalle de una fuente y la tabla de qué hacer;
+- el mapa de Información fisicoquímica, los filtros de tendencias y alertas, el acceso de administración y la búsqueda de puntos;
+- en el celular: el mapa a pantalla completa, botones a todo el ancho, el detalle de una fuente desde abajo, las alertas como tarjetas y las leyendas sin cortes.
+
+La red queda aislada: la API, los mosaicos del mapa y las fuentes tipográficas se simulan, así que las pruebas no revisan la imagen satelital en sí.
 
 ```bash
 pip install playwright
 npm run build
 python3 tests/e2e.py                          # CHROME=/ruta/al/navegador si no está en /usr/bin/google-chrome
 python3 tests/e2e.py --capturas capturas/      # además guarda una captura de cada página
+LEAFLET_DIR=node_modules/leaflet/dist python3 tests/e2e.py   # Leaflet local en lugar de unpkg
 ```
 
 ## Configuración
@@ -371,6 +387,8 @@ def crear_medicion(...):
 
 - **Series mensuales estimadas.** Los datos cubren dos campañas: febrero de 2026 (época seca) y octubre de 2025 (época húmeda). La gráfica de tendencias muestra por defecto el promedio de cada época en cada municipio, solo con valores medidos. La vista "Curva mensual" completa los meses intermedios con factores estacionales y los dibuja punteados. Las cifras de esa página se calculan solo con los meses medidos.
 - **Épocas no comparables del todo.** Las dos campañas no midieron las mismas fuentes (1.543 mediciones en época seca y 192 en lluvias), por lo que la comparación entre épocas es orientativa. La página lo indica.
+- **Imágenes satelitales.** Los mapas usan los mosaicos de Esri World Imagery, que se descargan al abrir la página y requieren conexión a internet. Sin conexión, el mapa del inicio muestra un fondo oscuro con las etiquetas en su lugar. La atribución "Imágenes: Esri, Maxar, Earthstar Geographics" debe quedar visible.
+- **Nombres en el mapa de datos en el celular.** En Información fisicoquímica, los nombres de los municipios se ocultan en pantallas pequeñas, donde se encimaban; aparecen al tocar cada municipio.
 - **Contornos del mapa.** Los límites de los municipios van incluidos en `guajira-municipios.geojson` (extraídos de [TakaraDasein/JSON-Colombia](https://github.com/TakaraDasein/JSON-Colombia), basado en DANE 2018). Si ese archivo falta, el mapa intenta descargar el de todo el país y, si tampoco lo logra, muestra círculos por municipio.
 - **Puntos registrados.** Se pueden crear desde Administración, pero no editar ni desactivar desde la interfaz; eso se hace por ahora en el editor de tablas de Supabase.
 - **Reportes.** El generador produce y descarga reportes en PDF, CSV y XLSX en el momento. No hay programación, envío por correo ni historial guardado en el servidor: la lista de reportes generados se limita a la sesión actual.
@@ -391,7 +409,9 @@ Los cambios en las reglas de clasificación (`api/calidad.py` y `mock-data.jsx`)
 
 El logotipo es el nombre, sin símbolo, en Inter Display Bold con espaciado cerrado. Para tamaños pequeños, como el ícono del sitio, se usa la "g" sobre fondo negro.
 
-La aplicación usa Inter para el texto, Inter Tight para los títulos y JetBrains Mono para cifras, códigos y etiquetas. La interfaz es en blanco y negro; el color queda solo para los tres estados del agua: verde (sin problemas detectados), naranja (usar con cuidado) y rojo (no apta para beber).
+La aplicación usa Inter para el texto, Inter Tight para los títulos y JetBrains Mono para cifras, códigos y etiquetas. La interfaz es en blanco y negro; el color queda solo para los tres estados del agua: verde (sin problemas detectados), naranja (usar con cuidado) y rojo (no apta para beber). Las épocas se distinguen en negro (seca) y gris (lluvias), para no confundirlas con los estados.
+
+El menú ocupa todo el ancho de la ventana y queda fijo al cambiar de sección. En escritorio, el nombre del menú y los elementos del mapa del inicio comparten el mismo margen lateral: 56 px, o 32 px entre 781 y 1.200 px de ancho. En el celular, el menú tiene dos filas: el nombre arriba y las cinco secciones con nombres cortos debajo.
 
 Los archivos están en [`docs/marca`](docs/marca): el logotipo para fondo claro y oscuro, el ícono y una imagen de 1280 × 640 para la vista previa del repositorio en redes. Las letras están convertidas en trazos, así que no necesitan la fuente instalada.
 
@@ -399,4 +419,4 @@ Los archivos están en [`docs/marca`](docs/marca): el logotipo para fondo claro 
 
 El código se distribuye bajo la [licencia MIT](LICENSE).
 
-Las mediciones provienen del Servicio Geológico Colombiano y Corpoguajira, y los contornos municipales de [TakaraDasein/JSON-Colombia](https://github.com/TakaraDasein/JSON-Colombia), basados en el DANE. Su uso está sujeto a las condiciones de cada fuente.
+Las mediciones provienen del Servicio Geológico Colombiano y Corpoguajira; los contornos municipales, de [TakaraDasein/JSON-Colombia](https://github.com/TakaraDasein/JSON-Colombia), basados en el DANE; y las imágenes satelitales, de Esri World Imagery (Esri, Maxar, Earthstar Geographics). Su uso está sujeto a las condiciones de cada fuente.
