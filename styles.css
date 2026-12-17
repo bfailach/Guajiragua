@@ -1200,3 +1200,40 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
   .lbl-largo { display: block; }
   .lbl-corto { display: inline-flex; flex-direction: column; }
 }
+
+/* ── Revisión del celular ──────────────────────────────────────────────── */
+.legend { flex-wrap: wrap; row-gap: 6px; }
+.legend > span { white-space: nowrap; }
+@media (max-width: 780px) {
+  /* Inicio */
+  .ini-cerca .btn-negro, .ini-cerca .btn-borde { width: 100%; justify-content: center; }
+  /* Pie de página: todo alineado a la izquierda */
+  .app-footer { flex-direction: column; align-items: flex-start !important; }
+  .app-footer-derecha { align-items: flex-start !important; }
+  /* Detalle de una fuente: hoja que sube desde abajo, a todo el ancho */
+  .modal-overlay { align-items: flex-end !important; padding: 0 !important; }
+  .modal { width: 100% !important; max-height: 90vh; max-height: 90svh; overflow-y: auto; }
+  .btn-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
+  /* Datos: nombres del mapa solo al tocar un municipio; cifras del municipio en 2 × 2 */
+  .map-wrap .muni-label-tip { display: none; }
+  .detalle-kpis { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px !important; width: 100%; }
+  .detalle-kpis > div { text-align: left !important; }
+  .detalle-kpis > button { grid-column: 1 / -1; min-height: 44px; }
+  /* Tendencias: la etiqueta de cada filtro arriba de sus botones */
+  .tend-filtros > div { flex-direction: column; align-items: flex-start !important; gap: 8px !important; }
+  /* Alertas: cada fuente como una tarjeta, sin desplazamiento lateral */
+  .al-tabla { min-width: 0 !important; }
+  .al-tabla thead { display: none; }
+  .al-tabla, .al-tabla tbody { display: block; }
+  .al-tabla tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .al-tabla td { display: block; padding: 0 !important; border: 0 !important; width: auto !important; }
+  .al-tabla td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .al-tabla td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
+  .al-tabla td:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .al-tabla td:nth-child(5) { grid-column: 2; grid-row: 2; text-align: right; }
+  .al-tabla td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+  .al-tabla tr:hover td { background: transparent; }
+  /* Acceso: el aviso arriba del botón Reintentar */
+  .login-aviso { flex-direction: column; align-items: flex-start !important; }
+  .login-aviso p { font-size: 13px !important; }
+}
