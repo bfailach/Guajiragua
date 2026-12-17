@@ -249,7 +249,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
       if (!map) return;
       const w = caja.clientWidth, h = caja.clientHeight;
       const margen = esMovil()
-        ? { paddingTopLeft: [24, Math.round(h * 0.42)], paddingBottomRight: [24, 70] }
+        ? { paddingTopLeft: [24, (textoRef.current ? textoRef.current.offsetTop + textoRef.current.offsetHeight : Math.round(h * 0.35)) + 56], paddingBottomRight: [24, 76] }
         : { paddingTopLeft: [Math.round(w * 0.20), Math.round(h * 0.16)], paddingBottomRight: [Math.round(w * 0.06) + 380, Math.round(h * 0.08)] };
       map.invalidateSize(false);
       map.fitBounds(INI_LIMITES, { ...margen, animate: false });
@@ -572,7 +572,6 @@ function PageInicio() {
         </section>
 
         <div className="ini-pie">
-          <span>Datos: Servicio Geológico Colombiano y Corpoguajira · {fuentes.length.toLocaleString('es-CO')} fuentes</span>
           <a href={GJ_RUTAS.fisico.hash} style={{ color: 'var(--text)' }}>Ver el detalle técnico en Información fisicoquímica</a>
         </div>
       </div>

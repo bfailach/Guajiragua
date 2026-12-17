@@ -277,7 +277,7 @@ function PageFisicoquimica() {
                 </span>
               </h3>
             </div>
-            <div style={{display:'flex', gap:28, alignItems:'center', flexWrap:'wrap'}}>
+            <div className="detalle-kpis" style={{display:'flex', gap:28, alignItems:'center', flexWrap:'wrap'}}>
               {[
                 { label:'pH prom.',    value: GJ.fmtNum(detailMuni.ph, 2) },
                 { label:'Cond µS/cm', value: GJ.fmtMiles(detailMuni.cond) },
@@ -352,7 +352,7 @@ function PageFisicoquimica() {
                   </div>
                   <div className="flex center" style={{gap:6}}>
                     <button className="chip" onClick={() => setDetailPage(p => Math.max(0, p - 1))} disabled={detailPage === 0} style={{padding:'5px 10px'}}>← Anterior</button>
-                    <span className="mono tabular" style={{fontSize:11, color:'var(--text-2)', padding:'0 10px'}}>{detailPage + 1} / {detailTotal}</span>
+                    <span className="mono tabular" style={{fontSize:11, color:'var(--text-2)', padding:'0 10px', whiteSpace:'nowrap'}}>{detailPage + 1} / {detailTotal}</span>
                     <button className="chip" onClick={() => setDetailPage(p => Math.min(detailTotal - 1, p + 1))} disabled={detailPage >= detailTotal - 1} style={{padding:'5px 10px'}}>Siguiente →</button>
                   </div>
                 </div>

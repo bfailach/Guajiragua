@@ -67,7 +67,7 @@ function AdminLogin({ onDone }) {
               </p>
             )}
             {servidor === 'caido' && (
-              <div role="status" style={{display:'flex', gap:12, alignItems:'center', justifyContent:'space-between', margin:'0 0 14px'}}>
+              <div role="status" className="login-aviso" style={{display:'flex', gap:12, alignItems:'center', justifyContent:'space-between', margin:'0 0 14px'}}>
                 <p className="mono" style={{fontSize:10, color:'#A8281C', margin:0, lineHeight:1.5}}>
                   No hubo respuesta del servidor. El inicio de sesión necesita conexión.
                 </p>
