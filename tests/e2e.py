@@ -423,6 +423,51 @@ def diseno(navegador):
     comprobar(not errores_reales(errores), 'admin: sin errores', errores_reales(errores)[:3])
     ctx.close()
 
+def nubes(pw):
+    print('— Nubes del inicio')
+    # Navegador propio: WebGL por software, para que funcione en equipos sin tarjeta gráfica
+    navegador = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'),
+                                   args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+    estado = "() => { const c = document.querySelector('.hero-nubes'); return c && c.dataset.estado; }"
+    for ancho, alto in [(1440, 900), (390, 844)]:
+        ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        ir(p, '')
+        n = f'nubes {ancho}x{alto}'
+        comprobar(p.evaluate(estado) == 'en-movimiento', f'{n}: se mueven', p.evaluate(estado))
+        caja, hero = p.locator('.hero-nubes').bounding_box(), p.locator('.ini-hero').bounding_box()
+        comprobar(all(abs(caja[k] - hero[k]) <= 1 for k in caja), f'{n}: cubren todo el mapa', (caja, hero))
+        orden = p.evaluate("""() => ['.leaflet-tile-pane', '.leaflet-nubes-pane', '.leaflet-overlay-pane']
+            .map(s => +getComputedStyle(document.querySelector('.ini-hero ' + s)).zIndex)""")
+        comprobar(orden == sorted(orden) and len(set(orden)) == 3, f'{n}: entre la imagen y los límites', orden)
+        p.click('.hero-callout[data-muni="MAI"]')
+        comprobar('Maicao' in p.inner_text('.muni-panel'), f'{n}: las etiquetas se pueden tocar')
+        p.set_viewport_size({'width': ancho - 40, 'height': alto - 60}); p.wait_for_timeout(500)
+        caja, hero = p.locator('.hero-nubes').bounding_box(), p.locator('.ini-hero').bounding_box()
+        comprobar(all(abs(caja[k] - hero[k]) <= 1 for k in caja), f'{n}: siguen al mapa al cambiar la ventana', (caja, hero))
+        p.evaluate('window.scrollTo(0, document.body.scrollHeight)'); p.wait_for_timeout(500)
+        comprobar(p.evaluate(estado) == 'quieto', f'{n}: se detienen fuera de la pantalla')
+        p.evaluate('window.scrollTo(0, 0)'); p.wait_for_timeout(500)
+        comprobar(p.evaluate(estado) == 'en-movimiento', f'{n}: siguen al volver')
+        p.evaluate("location.hash = '#/alertas'"); p.wait_for_timeout(500)
+        p.evaluate("location.hash = '#/'"); p.wait_for_timeout(900)
+        comprobar(p.locator('.hero-nubes').count() == 1, f'{n}: una sola capa al volver al inicio')
+        comprobar(not errores_reales(errores), f'{n}: sin errores', errores_reales(errores)[:3])
+        ctx.close()
+
+    ctx, p, errores, _ = abrir(navegador, 1440, 900)
+    p.emulate_media(reduced_motion='reduce')
+    ir(p, '')
+    comprobar(p.evaluate(estado) == 'quieto', 'nubes: quietas con "reducir movimiento"')
+    ctx.close()
+
+    ctx, p, errores, _ = abrir(navegador, 1440, 900)
+    p.add_init_script("HTMLCanvasElement.prototype.getContext = () => null")
+    ir(p, '')
+    comprobar(p.locator('.hero-nubes').count() == 0 and p.locator('.hero-callout').count() == 15, 'nubes: sin WebGL el mapa queda igual')
+    comprobar(not errores_reales(errores), 'nubes: sin WebGL, sin errores', errores_reales(errores)[:3])
+    ctx.close()
+    navegador.close()
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--solo-generales', action='store_true')
@@ -437,6 +482,7 @@ def main():
         menu_estable(navegador)
         if not a.solo_generales:
             diseno(navegador)
+            nubes(pw)
         navegador.close()
     srv.shutdown()
     print(f'\n{pasadas} comprobaciones correctas, {len(fallos)} fallidas')
