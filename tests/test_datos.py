@@ -7,6 +7,7 @@ No necesitan Supabase: la API se prueba con un cliente simulado. La comparación
 el frontend necesita Node.js; sin él se omite.
 """
 
+import csv
 import json
 import os
 import re
@@ -260,23 +261,30 @@ def test_la_copia_incluida_corresponde_a_lo_documentado():
         assert sum(p[variable] is None for p in PUNTOS) == ausentes, variable
 
 
-def test_municipio_asignado_frente_al_limite_dane():
-    """Quedan sin decidir las que están cerca de un límite (README, Limitaciones)."""
-    dif = verificar_municipios.comparar(PUNTOS, CONTORNOS)
-    assert sum(1 for _, r in dif if r) == 114
-    assert all(verificar_municipios.km_al_municipio(p["lat"], p["lon"], p["muniName"], CONTORNOS) < verificar_municipios.KM_CLARO for p, r in dif if r)
-    assert sum(1 for _, r in dif if r is None) == 56
+def test_municipio_asignado_segun_los_limites_de_2023():
+    """Las que no se pueden decidir están en README, Limitaciones."""
+    with open(os.path.join(RAIZ, "etl", "municipios_mgn2023.csv"), encoding="utf-8") as f:
+        filas = {r["id"]: r for r in csv.DictReader(f)}
+    assert set(filas) == {p["id"] for p in PUNTOS}
+    assert all(p["muni"] == filas[p["id"]]["municipio"] for p in PUNTOS if filas[p["id"]]["resultado"] == "dentro")
+    resultados = [r["resultado"] for r in filas.values()]
+    assert resultados.count("a menos de 200 m de un límite") == 55
+    assert resultados.count("fuera de La Guajira") == 51
 
 
-def test_la_migracion_005_corresponde_a_la_copia_incluida():
+def test_las_migraciones_de_municipio_corresponden_a_la_copia_incluida():
     def filas(archivo):
         with open(os.path.join(RAIZ, "api", "migraciones", archivo), encoding="utf-8") as f:
             return re.findall(r"\('(GJ-\d{5})','(\w{3})','(\w{3})'\)", f.read())
-    cambios = filas("005_municipio_por_coordenadas.sql")
+    actual = {}
+    for nombre, total in (("005_municipio_por_coordenadas", 400), ("006_municipio_limites_2023", 126)):
+        cambios = filas(nombre + ".sql")
+        assert len(cambios) == len({c[0] for c in cambios}) == total
+        assert all(anterior != nuevo and actual.get(i, anterior) == anterior for i, anterior, nuevo in cambios)
+        actual.update({i: nuevo for i, _, nuevo in cambios})
+        assert filas(nombre + "_deshacer.sql") == [(i, n, a) for i, a, n in cambios]
     asignado = {p["id"]: p["muni"] for p in PUNTOS}
-    assert len(cambios) == len({c[0] for c in cambios}) == 400
-    assert all(asignado[i] == nuevo != anterior for i, anterior, nuevo in cambios)
-    assert filas("005_municipio_por_coordenadas_deshacer.sql") == [(i, n, a) for i, a, n in cambios]
+    assert all(asignado[i] == nuevo for i, nuevo in actual.items())
 
 
 def test_los_municipios_son_los_mismos_en_la_app_y_la_api():

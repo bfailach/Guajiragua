@@ -500,8 +500,8 @@ function PageInicio() {
             <div className="nota">Medición más reciente de cada fuente · {iniMesAnio(ultima)}</div>
           </div>
           <p className="nota-municipios" style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-2)', margin: '0 0 16px', maxWidth: 760 }}>
-            El municipio sale de las coordenadas de cada fuente. A menos de 2 km de un límite municipal, una fuente puede
-            figurar en el municipio vecino, porque los contornos disponibles están simplificados.
+            El municipio sale de las coordenadas de cada fuente y de los límites del DANE de 2023. A menos de 200 m de un
+            límite municipal, una fuente puede figurar en el municipio vecino.
           </p>
           <div className="ini-municipios">
             <div className="tabla-caja">
