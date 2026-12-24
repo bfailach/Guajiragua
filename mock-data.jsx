@@ -23,9 +23,10 @@ const USOS    = ['Doméstico', 'Agropecuario', 'Industrial', 'Ecosistémico'];
 // ── Clasificación de calidad ─────────────────────────────────────────────────
 // Misma regla que api/calidad.py (referencia del sistema). Si se cambia un
 // umbral, debe cambiarse en ambos lugares. Un valor ausente no activa criterios.
+// 1.000 µS/cm es el máximo para agua de consumo de la Resolución 2115 de 2007.
 const UMBRALES = {
   critico:    { condMax: 5000, salMax: 4.0, phMin: 6.0, phMax: 9.0 },
-  precaucion: { condMax: 2500,              phMin: 6.5, phMax: 8.5 },
+  precaucion: { condMax: 1000,              phMin: 6.5, phMax: 8.5 },
 };
 
 function clasificarEstado({ ph, cond, sal }) {
@@ -85,100 +86,85 @@ function distByEstado(pts) {
   };
 }
 
-// ── buildGJ(points) — construye window.GJ desde cualquier array de puntos ────
-// Llamado al inicio con datos estáticos y re-llamado si el API trae datos live.
-function buildGJ(points) {
-  const ALL_POINTS = points || [];
+// Mediana de los valores presentes. En estos datos unas pocas fuentes muy saladas
+// suben mucho el promedio; la mediana describe mejor la fuente típica.
+function mediana(arr, key) {
+  const v = arr.map(p => p[key]).filter(x => x != null && x > 0).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
 
-// ── KPIs globales ────────────────────────────────────────────────────────────
-const activos = ALL_POINTS.filter(p => p.activo).length;
-const criticos = ALL_POINTS.filter(p => p.estado === 'Crítico').length;
-const aptos    = ALL_POINTS.filter(p => p.estado === 'Apta').length;
-
-// IPH = 100 · (aptos/total) ajustado por pH promedio ≥ 6.5
-const phProm = red(avg(ALL_POINTS, 'ph'), 2) ?? 7;
-const kPH    = Math.min(1, Math.max(0, (phProm - 5.8) / (8.5 - 5.8)));
-const iph    = +(100 * (aptos / Math.max(ALL_POINTS.length, 1)) * kPH).toFixed(1);
-
-// IDA = salinidad promedio * factor de conductividad escalado 0-100
-const salProm  = avg(ALL_POINTS, 'sal') || 0;
-const condProm = avg(ALL_POINTS, 'cond') || 0;
-const ida      = +(Math.min(100, (salProm / 3.5) * 50 + (condProm / 5000) * 50)).toFixed(1);
-
-const KPIS = {
-  puntosActivos: activos,
-  total:         ALL_POINTS.length,
-  phPromedio:    phProm,
-  puntosCriticos: criticos,
-  precaucion:    ALL_POINTS.filter(p => p.estado === 'Precaución').length,
-  aptos,
-  coberturaPct:  +(100 * activos / Math.max(ALL_POINTS.length, 1)).toFixed(1),
-  iph,
-  ida,
-};
-
-// ── Agregados por municipio ──────────────────────────────────────────────────
-const MUNI_AGG = MUNICIPIOS.map(m => {
-  const pts  = ALL_POINTS.filter(p => p.muni === m.id);
-  const seca = pts.filter(p => p.temporada === 'Seca');
-  const hum  = pts.filter(p => p.temporada === 'Húmeda');
+// Resumen de un conjunto cualquiera de mediciones. Lo usan la pantalla (todas) y
+// los reportes (solo las que se exportan), para que las cifras correspondan.
+function resumirPuntos(pts) {
+  const d = distByEstado(pts), n = Math.max(pts.length, 1);
   return {
-    ...m,
-    capt:    pts.length,
-    n:       pts.length,
-    activos: pts.filter(p => p.activo).length,
-    ph:      red(avg(pts,  'ph'), 2),
-    phSeca:  red(avg(seca, 'ph'), 2),
-    phHum:   red(avg(hum,  'ph'), 2),
-    cond:    red(avg(pts, 'cond'), 0),
-    sal:     red(avg(pts, 'sal'), 2),
-    temp:    red(avg(pts, 'temp'), 1),
-    std:     red(avg(pts, 'std'), 0),
-    nSeca:   seca.length,
-    nHum:    hum.length,
-    criticos: pts.filter(p => p.estado === 'Crítico').length,
-    apta:    pts.filter(p => p.estado === 'Apta').length,
+    total:          pts.length,
+    puntosActivos:  pts.filter(p => p.activo).length,
+    puntosCriticos: d.critico,
+    precaucion:     d.precaucion,
+    aptos:          d.apta,
+    pctAptos:       +(100 * d.apta / n).toFixed(1),
+    pctCriticos:    +(100 * d.critico / n).toFixed(1),
+    coberturaPct:   +(100 * pts.filter(p => p.activo).length / n).toFixed(1),
+    phPromedio:     red(avg(pts, 'ph'), 2),
+    condMediana:    red(mediana(pts, 'cond'), 0),
+    salMediana:     red(mediana(pts, 'sal'), 2),
   };
-});
+}
 
-// ── Series temporales ────────────────────────────────────────────────────────
-// Calculadas desde los datos reales por época
-const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-
-// Multiplicadores mensuales hidrogeológicamente fundamentados para La Guajira
-// Época seca  → meses [0,1,2,3,4,10,11] = Ene, Feb, Mar, Abr, May, Nov, Dic
-// Época húmeda → meses [5,6,7,8,9]      = Jun, Jul, Ago, Sep, Oct
-// Referencia (factor 1.00): Feb (medición seca real) y Oct (medición húmeda real)
-const MONTH_SHAPE = {
-  //          Ene     Feb     Mar     Abr     May     Nov     Dic     (índices seca)
-  ph:   { seca:[0.993, 1.000, 1.008, 1.015, 1.010, 0.989, 0.995],
-  //          Jun     Jul     Ago     Sep     Oct                     (índices húmeda)
-          hum: [1.010, 1.005, 0.992, 0.988, 1.000] },
-  sal:  { seca:[0.850, 1.000, 1.180, 1.300, 1.220, 0.820, 0.880],
-          hum: [1.200, 1.020, 0.820, 0.780, 1.000] },
-  cond: { seca:[0.870, 1.000, 1.150, 1.250, 1.180, 0.840, 0.900],
-          hum: [1.180, 1.020, 0.840, 0.800, 1.000] },
-  temp: { seca:[0.974, 1.000, 1.023, 1.040, 1.033, 0.967, 0.974],
-          hum: [1.030, 1.020, 0.990, 0.980, 1.000] },
-};
-
-function buildSeries(pts, key) {
-  const secaVal  = red(avg(pts.filter(p => p.temporada === 'Seca'),   key), 2);
-  const humVal   = red(avg(pts.filter(p => p.temporada === 'Húmeda'), key), 2);
-  const secaMths = [0,1,2,3,4,10,11];
-  const humMths  = [5,6,7,8,9];
-  const sh = MONTH_SHAPE[key] || { seca:[1,1,1,1,1,1,1], hum:[1,1,1,1,1] };
-  return MONTHS.map((_, i) => {
-    const si = secaMths.indexOf(i);
-    if (si >= 0) return secaVal ? +(secaVal * sh.seca[si]).toFixed(2) : null;
-    const hi = humMths.indexOf(i);
-    if (hi >= 0) return humVal  ? +(humVal  * sh.hum[hi]).toFixed(2)  : null;
-    return null;
+function agruparPorMunicipio(points) {
+  return MUNICIPIOS.map(m => {
+    const pts  = points.filter(p => p.muni === m.id);
+    const seca = pts.filter(p => p.temporada === 'Seca');
+    const hum  = pts.filter(p => p.temporada === 'Húmeda');
+    return {
+      ...m,
+      capt:    pts.length,
+      n:       pts.length,
+      activos: pts.filter(p => p.activo).length,
+      ph:      red(avg(pts,  'ph'), 2),
+      phSeca:  red(avg(seca, 'ph'), 2),
+      phHum:   red(avg(hum,  'ph'), 2),
+      cond:    red(avg(pts, 'cond'), 0),
+      sal:     red(avg(pts, 'sal'), 2),
+      temp:    red(avg(pts, 'temp'), 1),
+      std:     red(avg(pts, 'std'), 0),
+      nSeca:   seca.length,
+      nHum:    hum.length,
+      criticos:   pts.filter(p => p.estado === 'Crítico').length,
+      precaucion: pts.filter(p => p.estado === 'Precaución').length,
+      apta:       pts.filter(p => p.estado === 'Apta').length,
+    };
   });
 }
 
-const SECA_IDX = [0,1,2,3,4,10,11];
-const HUM_IDX  = [5,6,7,8,9];
+// ── buildGJ(points) — construye window.GJ desde cualquier array de puntos ────
+// Llamado al inicio con datos estáticos y re-llamado si el API trae datos live.
+function buildGJ(points) {
+  // El estado se calcula siempre aquí, con la regla vigente. Así la copia incluida,
+  // la base y la pantalla no pueden quedar con reglas distintas.
+  const ALL_POINTS = (points || []).map(p => {
+    const estado = clasificarEstado(p);
+    return estado === p.estado ? p : { ...p, estado };
+  });
+
+const KPIS     = resumirPuntos(ALL_POINTS);
+const MUNI_AGG = agruparPorMunicipio(ALL_POINTS);
+
+// ── Series temporales ────────────────────────────────────────────────────────
+// Solo los meses medidos: febrero (época seca) y octubre (época de lluvias). Los
+// demás quedan vacíos: no hay datos con los que estimarlos.
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const SECA_IDX = [1];
+const HUM_IDX  = [9];
+
+function buildSeries(pts, key) {
+  const secaVal = red(avg(pts.filter(p => p.temporada === 'Seca'),   key), 2);
+  const humVal  = red(avg(pts.filter(p => p.temporada === 'Húmeda'), key), 2);
+  return MONTHS.map((_, i) => SECA_IDX.includes(i) ? secaVal : HUM_IDX.includes(i) ? humVal : null);
+}
 
 const SERIES_PH_SECA   = buildSeries(ALL_POINTS, 'ph'  ).map((v,i) => SECA_IDX.includes(i) ? v : null);
 const SERIES_PH_HUM    = buildSeries(ALL_POINTS, 'ph'  ).map((v,i) => HUM_IDX .includes(i) ? v : null);
@@ -208,7 +194,7 @@ function criterioPrincipal(p) {
   if (has(p.sal) && p.sal > c.salMax)    return { code: 'SAL > 4,0',    value: `${fmtNum(p.sal)} mS/cm`, body: `Salinidad muy alta · ${p.tipo.toLowerCase()}` };
   if (has(p.ph) && p.ph < c.phMin)       return { code: 'pH < 6,0',     value: `pH ${fmtNum(p.ph)}`,     body: `Agua muy ácida · ${p.tipo.toLowerCase()}` };
   if (has(p.ph) && p.ph > c.phMax)       return { code: 'pH > 9,0',     value: `pH ${fmtNum(p.ph)}`,     body: `Agua muy alcalina · ${p.tipo.toLowerCase()}` };
-  if (has(p.cond) && p.cond > w.condMax) return { code: 'COND > 2.500', value: cond(p.cond), body: `Conductividad elevada · ${p.tipo.toLowerCase()}` };
+  if (has(p.cond) && p.cond > w.condMax) return { code: 'COND > 1.000', value: cond(p.cond), body: `Conductividad elevada · ${p.tipo.toLowerCase()}` };
   if (has(p.ph) && p.ph < w.phMin)       return { code: 'pH < 6,5',     value: `pH ${fmtNum(p.ph)}`,     body: `Acidez fuera de lo normal · ${p.tipo.toLowerCase()}` };
   if (has(p.ph) && p.ph > w.phMax)       return { code: 'pH > 8,5',     value: `pH ${fmtNum(p.ph)}`,     body: `Alcalinidad fuera de lo normal · ${p.tipo.toLowerCase()}` };
   return null;
@@ -258,7 +244,7 @@ const ACTORS = [
     SERIES_COND_SECA, SERIES_COND_HUM,
     SERIES_TEMP_SECA, SERIES_TEMP_HUM,
     ALERTS, ACTORS, distByEstado, TIPOS, USOS, METODOS,
-    buildSeries,
+    buildSeries, resumirPuntos, agruparPorMunicipio,
     SECA_IDX, HUM_IDX,
     UMBRALES, clasificarEstado, motivosEstado, fmtNum, fmtMiles,
     ULTIMA_POR_FUENTE, fechaCorta,

@@ -19,7 +19,7 @@ UPDATE dim_punto SET prof_m = NULL WHERE prof_m = 10;
 -- Estado según la regla única (mantener sincronizado con api/calidad.py)
 UPDATE fact_medicion SET estado = CASE
     WHEN conductividad > 5000 OR salinidad > 4.0 OR ph < 6.0 OR ph > 9.0 THEN 'Crítico'
-    WHEN conductividad > 2500 OR ph < 6.5 OR ph > 8.5                     THEN 'Precaución'
+    WHEN conductividad > 1000 OR ph < 6.5 OR ph > 8.5                     THEN 'Precaución'
     ELSE 'Apta'
   END;
 

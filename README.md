@@ -35,7 +35,7 @@ La bodega de datos sigue la metodología de modelado dimensional de Kimball.
 - **Consulta para la comunidad.** Mapa satelital del departamento con el estado del agua de cada municipio, consulta por municipio y fuentes cercanas según la ubicación del teléfono, con recomendaciones en lenguaje sencillo.
 - **Información fisicoquímica.** Mapa por municipio, indicadores y detalle de pH, conductividad, salinidad, temperatura y sólidos disueltos.
 - **Tendencias.** Comparación entre época seca y época de lluvias por municipio.
-- **Alertas.** Clasificación de cada fuente como `Apta`, `Precaución` o `Crítico` según umbrales documentados.
+- **Alertas.** Clasificación de cada fuente como `Apta`, `Precaución` o `Crítico` con una regla fija de conductividad, salinidad y pH.
 - **Reportes.** Generación y descarga en PDF, CSV y XLSX.
 - **Administración.** Registro de nuevos puntos de monitoreo, con inicio de sesión y bloqueo por intentos fallidos.
 - **Funciona sin el servidor.** Si la API no responde, la aplicación usa una copia de los datos incluida en el frontend.
@@ -89,7 +89,7 @@ La bodega de datos sigue la metodología de modelado dimensional de Kimball.
 | Carga de datos | Python, cliente Supabase | `api/load_to_supabase.py`, `api/migraciones/` |
 | API | Python 3, FastAPI, Uvicorn | `api/` |
 | Frontend | React 18, Leaflet con imágenes satelitales de Esri (World Imagery), SheetJS; compilado con esbuild para producción | raíz del repositorio (`build.mjs` genera `dist/`) |
-| Pruebas | Python, Playwright, Chrome sin ventana | `tests/e2e.py` |
+| Pruebas | pytest (regla, ETL y API); Playwright con Chrome sin ventana (interfaz) | `tests/` |
 | ETL de referencia | Python, pandas | `etl/etl_guajira.py` |
 
 Mientras se descargan los archivos, la página muestra un esqueleto con su estructura. La app aparece de inmediato con la copia de datos incluida (`real-data.js`) y no espera al servidor, que en el plan gratuito de Render puede tardar hasta 35 segundos en despertar. En segundo plano consulta `GET /api/health` y descarga las mediciones paginadas desde `GET /api/puntos`; si llegan y son distintas de la copia, actualiza los datos. El pie de página indica el origen (`DATOS EN VIVO` o `COPIA DE LOS DATOS INCLUIDA EN LA APP`).
@@ -141,6 +141,8 @@ Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el 
 
 La sonda multiparámetro calcula la salinidad y los sólidos disueltos a partir de la conductividad (aproximadamente 0,00055 y 0,49 veces su valor). Por eso un 0 en esas variables con conductividad normal indica un dato no registrado. No se imputan.
 
+**Unidad de la salinidad.** La fuente la rotula en mS/cm, pero la relación con la conductividad (0,00055 por µS/cm) corresponde a una concentración en g/L. Con 1.000 µS/cm, la fuente registra 0,55; en mS/cm sería 1,0. La aplicación conserva el valor y el rótulo originales hasta que se confirme con quien tomó las mediciones.
+
 ## Modelo dimensional
 
 Esquema estrella con una tabla de hechos al nivel de medición individual.
@@ -168,10 +170,21 @@ Cada medición se clasifica con una regla única, definida en `api/calidad.py`. 
 | Estado | Condición (basta con una) |
 |--------|---------------------------|
 | `Crítico` | Conductividad > 5.000 µS/cm; salinidad > 4,0 mS/cm; pH < 6,0 o pH > 9,0 |
-| `Precaución` | Conductividad > 2.500 µS/cm; pH < 6,5 o pH > 8,5 |
+| `Precaución` | Conductividad > 1.000 µS/cm; pH < 6,5 o pH > 8,5 |
 | `Apta` | Ninguna de las anteriores |
 
-Un valor ausente no activa ningún criterio. Si se cambia un umbral, hay que cambiarlo en `api/calidad.py`, en `mock-data.jsx` y en `api/migraciones/001_valores_ausentes.sql`.
+Un valor ausente no activa ningún criterio. Si se cambia un umbral, hay que cambiarlo en `api/calidad.py`, en `mock-data.jsx` en `api/create_functions.sql` y en las migraciones 001 y 004. `tests/test_datos.py` comprueba que todos coincidan.
+
+De dónde sale cada umbral:
+
+| Umbral | Origen |
+|--------|--------|
+| Conductividad 1.000 µS/cm | Máximo aceptable para agua de consumo humano: [Resolución 2115 de 2007](https://www.minvivienda.gov.co/sites/default/files/normativa/2115%20-%202007.pdf), artículo 3 |
+| pH 6,5 y 9,0 | Rango de la misma resolución, artículo 4 |
+| pH 8,5 | Criterio del proyecto, más estricto que la norma |
+| Conductividad 5.000 µS/cm, salinidad 4,0 y pH 6,0 | Criterio del proyecto para separar lo crítico. No tienen una fuente normativa |
+
+`Apta` no significa potable. La norma exige además análisis microbiológicos y de sustancias como nitratos o arsénico, y estas mediciones no los incluyen.
 
 Hay una alerta por cada fuente cuya medición más reciente queda en `Crítico` (alerta crítica) o `Precaución` (advertencia). El código de la alerta indica el criterio principal que incumple, con el mismo orden de la regla:
 
@@ -180,20 +193,14 @@ Hay una alerta por cada fuente cuya medición más reciente queda en `Crítico` 
 | `COND > 5.000` | Conductividad > 5.000 µS/cm | Crítica |
 | `SAL > 4,0` | Salinidad > 4,0 mS/cm | Crítica |
 | `pH < 6,0` / `pH > 9,0` | pH fuera de 6,0–9,0 | Crítica |
-| `COND > 2.500` | Conductividad > 2.500 µS/cm | Advertencia |
+| `COND > 1.000` | Conductividad > 1.000 µS/cm | Advertencia |
 | `pH < 6,5` / `pH > 8,5` | pH fuera de 6,5–8,5 | Advertencia |
 
 La fecha de cada alerta es la de la medición. No hay detección en tiempo real: las alertas se recalculan cada vez que se cargan los datos, y una fuente sale de la lista cuando una medición nueva queda dentro de lo normal. La página de alertas las agrupa por municipio.
 
 **Totales coherentes entre secciones.** Inicio, Alertas e Información fisicoquímica cuentan por defecto la medición más reciente de cada fuente (1.701 fuentes). En Información fisicoquímica el filtro **Época** permite ver en cambio las mediciones de la época seca, de la época de lluvias o todas, y la línea "Mostrando" indica siempre qué se está contando.
 
-Indicadores usados en los reportes (la interfaz muestra en su lugar los valores de cada época lado a lado):
-
-| Indicador | Definición |
-|-----------|------------|
-| IPH, índice de potabilidad hídrica | `100 × (mediciones aptas / total) × k_pH`, con `k_pH = (pH promedio − 5,8) / (8,5 − 5,8)` acotado entre 0 y 1 |
-| IDA, índice de deterioro del acuífero | `min(100, (salinidad promedio / 3,5) × 50 + (conductividad promedio / 5.000) × 50)` |
-| Cobertura hídrica | Porcentaje de puntos de captación activos |
+**Reportes.** El PDF y el XLSX calculan sus indicadores y su resumen por municipio con las mediciones que incluyen, después de aplicar los filtros. Los indicadores disponibles son el número de mediciones en cada estado, el pH promedio, la conductividad mediana y las fuentes en uso. Para la conductividad se usa la mediana porque unas pocas fuentes muy saladas suben mucho el promedio.
 
 ## Estructura del repositorio
 
@@ -239,10 +246,13 @@ Indicadores usados en los reportes (la interfaz muestra en su lugar los valores 
 │   ├── requirements.txt
 │   └── .env.example
 ├── etl/
-│   └── etl_guajira.py       Pipeline ETL de referencia (extracción, transformación, carga a Excel)
+│   ├── etl_guajira.py       Pipeline ETL de referencia (extracción, transformación, carga a Excel)
+│   └── verificar_municipios.py  Compara el municipio asignado con los límites del DANE
 ├── tests/
+│   ├── test_datos.py        Pruebas de la regla, el ETL, la API y los datos incluidos
 │   └── e2e.py               Pruebas de extremo a extremo del frontend compilado
 └── docs/
+    ├── REVISION.md          Revisión técnica: hallazgos, cambios y pendientes
     ├── modelo/              Diagrama del modelo estrella (draw.io y HTML)
     ├── marca/               Logotipo, ícono y vista previa para redes
     └── capturas/
@@ -261,7 +271,7 @@ En el editor SQL de Supabase, ejecutar en orden:
 3. `api/migraciones/002_seguridad_rls.sql`, que activa RLS y deja la base accesible solo con la clave secreta
 4. `api/migraciones/003_registrar_medicion.sql`, la función que usa la API para registrar puntos nuevos
 
-En una base cargada antes de la corrección de valores ausentes, ejecutar además `api/migraciones/001_valores_ausentes.sql`. Es idempotente.
+En una base cargada antes de la corrección de valores ausentes, ejecutar además `api/migraciones/001_valores_ausentes.sql`. En una base cargada con el umbral anterior de conductividad (2.500 µS/cm), ejecutar `api/migraciones/004_umbral_conductividad.sql`, que recalcula el estado de las mediciones. Las dos son idempotentes.
 
 ### 2. API
 
@@ -303,7 +313,14 @@ python -m http.server 3001 -d dist
 
 `build.mjs` toma el orden de los scripts de `index.html`; un archivo `.jsx` nuevo solo necesita agregarse ahí.
 
-**Pruebas.** `tests/e2e.py` abre la versión compilada en Chrome sin ventana y hace cerca de mil comprobaciones en escritorio y en celular:
+**Pruebas de datos y API.** `tests/test_datos.py` revisa los límites de la regla y que el frontend, la API y el SQL usen los mismos, la limpieza del ETL, la paginación, las alertas y el inicio de sesión con un cliente de Supabase simulado, y que la copia incluida corresponda a lo que dice este README:
+
+```bash
+pip install -r api/requirements.txt pandas openpyxl httpx pytest
+pytest tests/test_datos.py
+```
+
+**Pruebas de la interfaz.** `tests/e2e.py` abre la versión compilada en Chrome sin ventana y hace cerca de mil comprobaciones en escritorio y en celular:
 
 - cada sección carga sin errores de JavaScript y sin desplazamiento horizontal;
 - el menú no se mueve al cambiar de sección, cada sección cabe en la barra y el menú no tapa el encabezado;
@@ -357,7 +374,7 @@ La URL de la API que usa el frontend se define en `config.js`: `http://localhost
 | `GET` | `/api/puntos` | Mediciones con filtros `temporada`, `muni`, `tipo`, `estado`, `zona`; paginación con `limit` (máx. 5.000) y `offset` |
 | `GET` | `/api/municipios?temporada=` | Agregados por municipio |
 | `GET` | `/api/alertas?limit=` | Mediciones en estado `Crítico` o `Precaución`, ordenadas por severidad y fecha |
-| `GET` | `/api/series/{variable}?zona=` | Serie mensual de `ph`, `sal`, `cond` o `temp` |
+| `GET` | `/api/series/{variable}?zona=` | Promedio de `ph`, `sal`, `cond` o `temp` en los meses medidos; los demás llegan vacíos |
 | `POST` | `/api/auth/login` | Inicio de sesión administrativo |
 | `GET` | `/api/auth/me` | Validación de la sesión actual |
 | `POST` | `/api/puntos` | Registra un punto con su medición. Requiere sesión de administrador |
@@ -385,7 +402,9 @@ def crear_medicion(...):
 
 ## Limitaciones conocidas
 
-- **Series mensuales estimadas.** Los datos cubren dos campañas: febrero de 2026 (época seca) y octubre de 2025 (época húmeda). La gráfica de tendencias muestra por defecto el promedio de cada época en cada municipio, solo con valores medidos. La vista "Curva mensual" completa los meses intermedios con factores estacionales y los dibuja punteados. Las cifras de esa página se calculan solo con los meses medidos.
+- **Municipio asignado por cercanía.** A cada medición se le asignó la cabecera municipal más cercana, no el municipio donde está. Con los límites del DANE incluidos en el repositorio, 1.165 de las 1.735 coinciden, 514 están en otro municipio y 56 quedan fuera de los contornos (costa o borde simplificado). De las 514, 137 están en Villanueva, Urumita, El Molino y La Jagua del Pilar, que no aparecen en la aplicación. Las cifras por municipio son aproximadas. `python etl/verificar_municipios.py --csv diferencias.csv` produce la lista para revisarla con la fuente.
+- **Dos campañas.** Los datos cubren febrero de 2026 (época seca) y octubre de 2025 (época húmeda). No hay valores para los demás meses, y la aplicación no los estima.
+- **Fuente original.** `Mapa_PH_Guajira.csv` no está en el repositorio, así que la conversión de coordenadas y la asignación de municipios no se pueden repetir desde aquí.
 - **Épocas no comparables del todo.** Las dos campañas no midieron las mismas fuentes (1.543 mediciones en época seca y 192 en lluvias), por lo que la comparación entre épocas es orientativa. La página lo indica.
 - **Imágenes satelitales.** Los mapas usan los mosaicos de Esri World Imagery, que se descargan al abrir la página y requieren conexión a internet. Sin conexión, el mapa del inicio muestra un fondo oscuro con las etiquetas en su lugar. La atribución "Imágenes: Esri, Maxar, Earthstar Geographics" debe quedar visible.
 - **Nombres en el mapa de datos en el celular.** En Información fisicoquímica, los nombres de los municipios se ocultan en pantallas pequeñas, donde se encimaban; aparecen al tocar cada municipio.

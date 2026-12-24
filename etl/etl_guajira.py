@@ -9,7 +9,9 @@ Flujo:
 
 Ejecución:
   pip install pandas openpyxl
-  python etl_guajira.py
+  python etl_guajira.py                    # lee datos_fuente_guajira.xlsx
+  python etl_guajira.py mediciones.csv     # otro archivo de origen
+  python etl_guajira.py --demo             # datos inventados, solo para probar el proceso
 """
 
 import sys, os
@@ -40,9 +42,10 @@ def extract(path: str) -> pd.DataFrame:
     print(f"\n[E] Extrayendo datos desde: {path}")
 
     if not os.path.exists(path):
-        # Si no existe el archivo, genera datos de muestra para demo
-        print("    Archivo no encontrado — generando datos de muestra...")
-        return _generar_datos_muestra()
+        # Nunca se reemplaza la fuente por datos inventados sin que alguien lo pida.
+        raise FileNotFoundError(
+            f"No existe {path}. Indique el archivo de origen, o use --demo para probar con datos inventados."
+        )
 
     ext = os.path.splitext(path)[1].lower()
     if ext in (".xlsx", ".xls"):
@@ -57,7 +60,7 @@ def extract(path: str) -> pd.DataFrame:
 
 
 def _generar_datos_muestra() -> pd.DataFrame:
-    """Genera 350 registros de muestra que simulan mediciones IDEAM."""
+    """Datos inventados para probar el proceso. No son mediciones y no deben cargarse a la bodega."""
     import random, math
     random.seed(42)
 
@@ -180,6 +183,32 @@ def transform(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
             if n_cero:
                 print(f"    Ceros convertidos a nulo en '{col}': {n_cero}")
 
+    # Un pH o una conductividad de 0 tampoco existen en agua natural.
+    for col in ["ph", "conductividad"]:
+        df.loc[df[col] == 0, col] = None
+
+    # 10 m es el valor de relleno de la fuente cuando no se midió la profundidad
+    # (aparece en el 40 % de los registros). Una profundidad real de 10 m se pierde.
+    if "profundidad_m" in df.columns:
+        relleno = df["profundidad_m"] == 10
+        df.loc[relleno, "profundidad_m"] = None
+        print(f"    Profundidades de relleno (10 m) convertidas a nulo: {int(relleno.sum())}")
+
+    # Sin fecha no se puede ubicar en dim_tiempo; sin pH ni conductividad no se puede
+    # clasificar, y quedaría como "Apta" sin haberse medido nada.
+    sin_fecha = df["fecha"].isna()
+    sin_datos = df["ph"].isna() & df["conductividad"].isna()
+    if (sin_fecha | sin_datos).any():
+        print(f"    Descartados: {int(sin_fecha.sum())} sin fecha válida, {int((sin_datos & ~sin_fecha).sum())} sin pH ni conductividad")
+        df = df[~(sin_fecha | sin_datos)].copy()
+
+    # La llave de la tabla de hechos no se puede repetir
+    if "id_medicion" in df.columns:
+        repetidos = df["id_medicion"].duplicated()
+        if repetidos.any():
+            print(f"    Identificadores repetidos descartados: {int(repetidos.sum())}")
+            df = df[~repetidos].copy()
+
     # 2.6 — Clasificar estado con la regla única del sistema (api/calidad.py)
     def _num(v):
         return None if pd.isna(v) else float(v)
@@ -194,7 +223,7 @@ def transform(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
     # 2.7 — Dimensión Tiempo
     df["anio"]      = df["fecha"].dt.year
     df["mes"]       = df["fecha"].dt.month
-    df["trimestre"] = df["fecha"].dt.quarter.map(lambda q: f"Q{q}")
+    df["trimestre"] = df["fecha"].dt.quarter.map(lambda q: f"Q{int(q)}")
     df["nombre_mes"] = df["fecha"].dt.strftime("%B")
 
     print(f"    Registros limpios: {len(df):,}")
@@ -326,16 +355,18 @@ def load(tablas: dict[str, pd.DataFrame], output_path: str) -> None:
 # ──────────────────────────────────────────────────────────────────────────────
 # 4. PIPELINE COMPLETO
 # ──────────────────────────────────────────────────────────────────────────────
-def run_pipeline():
+def run_pipeline(origen: str = INPUT_FILE, demo: bool = False):
     t0 = datetime.now()
     print("=" * 60)
     print("  ETL — Sistema BI Hidrogeológico · La Guajira")
     print(f"  Inicio: {t0.strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 60)
 
-    df_raw  = extract(INPUT_FILE)
+    if demo:
+        print("\n  *** MODO DEMO: los datos son inventados ***")
+    df_raw  = _generar_datos_muestra() if demo else extract(origen)
     tablas  = transform(df_raw)
-    load(tablas, OUTPUT_FILE)
+    load(tablas, "dwh_guajira_DEMO.xlsx" if demo else OUTPUT_FILE)
 
     elapsed = (datetime.now() - t0).total_seconds()
     print(f"\n  Pipeline completado en {elapsed:.2f} s")
@@ -348,4 +379,8 @@ def run_pipeline():
 
 
 if __name__ == "__main__":
-    run_pipeline()
+    args = [a for a in sys.argv[1:] if a != "--demo"]
+    try:
+        run_pipeline(args[0] if args else INPUT_FILE, demo="--demo" in sys.argv)
+    except FileNotFoundError as e:
+        sys.exit(f"\n    ERROR: {e}")

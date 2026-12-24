@@ -135,7 +135,7 @@ function PageAlertas() {
           <div className="kpi-label">Precaución · fuentes para usar con cuidado</div>
           <div className="kpi-value tabular" style={{marginTop:10, color:'#A85A12', fontSize:44}}>{counts.warn.toLocaleString('es-CO')}</div>
           <div className="mono" style={{fontSize:11, color:'var(--text-2)', marginTop:12}}>
-            Conductividad &gt; 2.500 <span className="mu">µS/cm</span> o pH fuera de 6,5–8,5
+            Conductividad &gt; 1.000 <span className="mu">µS/cm</span> o pH fuera de 6,5–8,5
           </div>
         </div>
       </div>

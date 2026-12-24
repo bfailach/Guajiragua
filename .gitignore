@@ -1,8 +1,6 @@
 # Credenciales — NUNCA subir al repositorio
 api/.env
 
-# Configuración local de editores y herramientas
-.claude/
 
 # Documentos académicos (no son código)
 *.docx

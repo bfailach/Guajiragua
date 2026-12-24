@@ -122,11 +122,13 @@ LANGUAGE sql STABLE AS $$
         ELSE 'warn'
       END AS severidad,
       CASE
-        WHEN f.salinidad     > 4.0  THEN 'SAL > 4.0'
-        WHEN f.conductividad > 5000 THEN 'COND > 5000'
-        WHEN f.ph < 6.0             THEN 'pH < 6.0'
-        WHEN f.ph > 9.0             THEN 'pH > 9.0'
-        ELSE 'PRECAUCIÓN'
+        WHEN f.conductividad > 5000 THEN 'COND > 5.000'
+        WHEN f.salinidad     > 4.0  THEN 'SAL > 4,0'
+        WHEN f.ph < 6.0             THEN 'pH < 6,0'
+        WHEN f.ph > 9.0             THEN 'pH > 9,0'
+        WHEN f.conductividad > 1000 THEN 'COND > 1.000'
+        WHEN f.ph < 6.5             THEN 'pH < 6,5'
+        ELSE 'pH > 8,5'
       END AS codigo
     FROM fact_medicion f
     JOIN dim_punto     p ON p.id_punto      = f.id_punto
