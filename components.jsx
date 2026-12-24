@@ -57,6 +57,14 @@ function TopNav({ page, sobreHero }) {
 }
 
 // ── Page Head ────────────────────────────────────────────────────
+function AvisoDatos({ children }) {
+  return (
+    <aside className="aviso-datos" aria-label="Aviso sobre los datos">
+      <b>{GJ.AVISO_DATOS.titulo}.</b> {GJ.AVISO_DATOS.texto}{children}
+    </aside>
+  );
+}
+
 function PageHead({ crumb, title, right }) {
   return (
     <div className="page-head">
@@ -442,6 +450,7 @@ function ToastStack() {
 }
 
 Object.assign(window, {
+  AvisoDatos,
   TopNav, PageHead, SecTitle, KpiCard, Spark, Chip, Seg, StatusPill,
   StackBar, MuniBars, Histogram, Heatmap, AlertRow,
   Modal, ToastStack,

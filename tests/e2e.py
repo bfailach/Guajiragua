@@ -118,6 +118,9 @@ def generales(navegador, capturas):
                 comprobar(cabeza['y'] >= menu['y'] + menu['height'], f'{nombre} {id_}: el menú no tapa el encabezado', (menu, cabeza))
                 raya = p.evaluate("(() => { const a = document.querySelector('.topnav .nav-item.active'); const r = a.getBoundingClientRect(); const s = getComputedStyle(a, '::after'); return r.bottom - parseFloat(s.bottom || 0) })()")
                 comprobar(raya <= menu['y'] + menu['height'] + 1, f'{nombre} {id_}: la raya de la sección activa queda en el menú', raya)
+            if id_ != 'admin':
+                aviso = p.locator('.aviso-datos')
+                comprobar(aviso.count() == 1 and aviso.is_visible() and 'especialista en calidad del agua' in aviso.inner_text(), f'{nombre} {id_}: aviso sobre los datos')
             activo = p.locator('.topnav .nav-item.active').count()
             comprobar(activo == 1, f'{nombre} {id_}: una sección activa en el menú', activo)
             if capturas:
@@ -410,6 +413,7 @@ def diseno(navegador):
     suma = sum(int(x.replace('.', '')) for x in v.value.locator('table >> nth=0').locator('tbody tr td:nth-child(3)').all_inner_texts())
     comprobar(criticas == str(esperado['crit']), 'reporte: el PDF cuenta las críticas del periodo', (criticas, esperado))
     comprobar(suma == esperado['n'], 'reporte: los municipios del PDF suman el total', (suma, esperado))
+    comprobar('especialista en calidad del agua' in v.value.inner_text('.aviso'), 'reporte: el PDF lleva el aviso sobre los datos')
     comprobar('IPH' not in doc, 'reporte: sin índices sin fuente')
     if os.environ.get('CAPTURA_PDF'):
         v.value.screenshot(path=os.environ['CAPTURA_PDF'], full_page=False)

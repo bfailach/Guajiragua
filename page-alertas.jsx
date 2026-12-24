@@ -122,6 +122,8 @@ function PageAlertas() {
         </>}
       />
 
+      <AvisoDatos />
+
       {/* Resumen por severidad */}
       <div className="grid" style={{gridTemplateColumns:'repeat(2, 1fr)', gap:16, marginBottom:16}}>
         <div className="card card-pad" style={{borderTop:'3px solid #C0392B'}}>

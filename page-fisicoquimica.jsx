@@ -94,6 +94,8 @@ function PageFisicoquimica() {
         </>}
       />
 
+      <AvisoDatos />
+
       {/* Filtros: primero, porque cambian todo lo que sigue */}
       <div className="card card-pad filtros-bar" style={{marginBottom:16}}>
         {isMobile && (
