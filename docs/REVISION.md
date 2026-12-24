@@ -33,7 +33,7 @@ En las 1.701 fuentes (medición más reciente), las advertencias pasan de 374 a 
 
 ## Sin resolver: requiere una decisión o la fuente original
 
-1. **Municipio asignado.** 514 de las 1.735 mediciones (30 %) están, según los límites del DANE, en un municipio distinto del asignado. Reasignarlas cambia todas las cifras por municipio y agrega cuatro que hoy no aparecen, así que no se hizo sin confirmarlo. La página de inicio y el README lo advierten, y `etl/verificar_municipios.py` produce la lista.
+1. **Municipio asignado: corregido en parte.** De las 514 mediciones que estaban en un municipio distinto del asignado, las 400 que quedaban a 2 km o más se pasaron al que indican sus coordenadas (migración 005). Quedan 114 a menos de 2 km, que los contornos simplificados no alcanzan para decidir: hay que compararlas con el límite oficial completo.
 2. **Unidad de la salinidad.** El rótulo dice mS/cm, pero los valores corresponden a g/L. Afecta el criterio de salinidad > 4,0. Hay que confirmarlo con quien tomó las mediciones.
 3. **Criterios sin norma.** Conductividad 5.000 µS/cm, salinidad 4,0, pH 6,0 y pH 8,5 son del proyecto. Conviene que los valide un profesional de calidad del agua.
 4. **Fuente original.** `Mapa_PH_Guajira.csv` no está en el repositorio. No se pudo comprobar que la copia incluida corresponda a él.

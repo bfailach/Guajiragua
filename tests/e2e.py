@@ -157,8 +157,8 @@ def diseno(navegador):
     comprobar(any('World_Imagery' in u for u in peticiones), 'inicio: pide mosaicos satelitales de Esri')
     comprobar('Esri' in p.inner_text('.ini-hero'), 'inicio: muestra la atribución de Esri')
     etiquetas = p.locator('.hero-callout')
-    comprobar(etiquetas.count() == 11, 'inicio: 11 etiquetas en el mapa', etiquetas.count())
-    comprobar(p.locator('.hero-lineas line').count() == 11, 'inicio: una línea por etiqueta', p.locator('.hero-lineas line').count())
+    comprobar(etiquetas.count() == 15, 'inicio: 15 etiquetas en el mapa', etiquetas.count())
+    comprobar(p.locator('.hero-lineas line').count() == 15, 'inicio: una línea por etiqueta', p.locator('.hero-lineas line').count())
     caja = p.locator('.ini-hero').bounding_box()
     for i in range(etiquetas.count()):
         b = etiquetas.nth(i).bounding_box()
@@ -174,17 +174,17 @@ def diseno(navegador):
             b = p.locator(sel).nth(i).bounding_box()
             comprobar(not cruza(panel, b), f'inicio: el panel no tapa {sel} {i}', b)
     filas = p.locator('.muni-tabla tbody tr')
-    comprobar(filas.count() == 11, 'inicio: 11 municipios en la tabla', filas.count())
+    comprobar(filas.count() == 15, 'inicio: 15 municipios en la tabla', filas.count())
     texto = p.inner_text('.muni-panel')
     comprobar('Uribia' in texto and '3%' in texto, 'inicio: Uribia seleccionado al inicio', texto[:80])
     p.click('.muni-tabla tbody tr:has-text("Riohacha") button')
     p.wait_for_timeout(200)
     texto = p.inner_text('.muni-panel')
-    comprobar('Riohacha' in texto and '14%' in texto and '272' in texto, 'inicio: tabla cambia el municipio', texto[:120])
+    comprobar('Riohacha' in texto and '25%' in texto and '320' in texto, 'inicio: tabla cambia el municipio', texto[:120])
     p.click('.hero-callout:has-text("Albania")')
     p.wait_for_timeout(200)
     texto = p.inner_text('.muni-panel')
-    comprobar('Albania' in texto and '24%' in texto, 'inicio: etiqueta del mapa cambia el municipio', texto[:80])
+    comprobar('Albania' in texto and '30%' in texto, 'inicio: etiqueta del mapa cambia el municipio', texto[:80])
     comprobar(p.locator('.muni-tabla tr[data-sel="true"]').inner_text().startswith('Albania'), 'inicio: fila marcada')
     cerca = p.locator('#cerca')
     comprobar(cerca.is_visible(), 'inicio: sección cerca de ti')
@@ -229,10 +229,10 @@ def diseno(navegador):
         p.wait_for_timeout(500)
         cajas = [p.locator('.hero-callout').nth(i).bounding_box() for i in range(p.locator('.hero-callout').count())]
         nombres = [' '.join(p.locator('.hero-callout').nth(i).inner_text().split()) for i in range(len(cajas))]
-        comprobar(len(cajas) == 11, f'{ancho}×{alto}: 11 etiquetas', len(cajas))
+        comprobar(len(cajas) == 15, f'{ancho}×{alto}: 15 etiquetas', len(cajas))
         comprobar(all(any(c.isalpha() for c in n) for n in nombres), f'{ancho}×{alto}: cada etiqueta lleva el nombre', nombres)
         hero = p.locator('.ini-hero').bounding_box()
-        otros = [p.locator(s).bounding_box() for s in ['.hero-texto', '.hero-leyenda']]
+        otros = [p.locator(s).bounding_box() for s in ['.hero-texto', '.hero-leyenda', '.ini-hero .leaflet-control-attribution']]
         if ancho > 780:
             otros.append(p.locator('.muni-panel').bounding_box())
         for i, a in enumerate(cajas):
@@ -354,7 +354,7 @@ def diseno(navegador):
         comprobar(v in tabla, f'tend: comparación incluye {v}', tabla[:120])
     p.click('.seg button:has-text("Conductividad")')
     p.wait_for_timeout(300)
-    comprobar(p.locator('.dumbbell-fila').count() == 11, 'tend: 11 municipios en el gráfico', p.locator('.dumbbell-fila').count())
+    comprobar(p.locator('.dumbbell-fila').count() == 15, 'tend: 15 municipios en el gráfico', p.locator('.dumbbell-fila').count())
     comprobar('estimad' not in p.inner_text('main, .app').lower(), 'tend: sin valores estimados')
     comprobar(not errores_reales(errores), 'tend: sin errores', errores_reales(errores)[:3])
     ctx.close()
@@ -365,7 +365,7 @@ def diseno(navegador):
     t = p.inner_text('main, .app')
     comprobar('267' in t and '1.012' in t, 'alertas: totales por severidad')
     grupos = p.locator('.al-grupo-head')
-    comprobar(grupos.count() == 11, 'alertas: 11 municipios', grupos.count())
+    comprobar(grupos.count() == 15, 'alertas: 15 municipios', grupos.count())
     grupos.first.click()
     p.wait_for_timeout(200)
     comprobar(p.locator('.al-tabla tbody tr').count() > 0, 'alertas: abrir un municipio muestra sus fuentes')

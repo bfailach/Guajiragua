@@ -82,7 +82,8 @@ def get_puntos(
 
 
 # ── Registro de un punto nuevo (Administración) ──────────────────────────────
-MUNICIPIOS = Literal["URI", "MAN", "MAI", "RIO", "ALB", "DIB", "HAT", "BAR", "SJC", "FON", "DIS"]
+MUNICIPIOS = Literal["URI", "MAN", "MAI", "RIO", "ALB", "DIB", "HAT", "BAR", "SJC", "FON", "DIS",
+                     "MOL", "JAG", "URM", "VIL"]
 
 
 class MedicionIn(BaseModel):

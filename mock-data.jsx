@@ -1,6 +1,6 @@
 // Datos reales — Modelo Hidrogeológico de La Guajira
 // Fuente: Mapa_PH_Guajira.csv (SGC / Corpoguajira)
-// Procesado: coordenadas Magna-Sirgas EPSG:3116 → WGS84, asignación de municipio por proximidad
+// Procesado: coordenadas Magna-Sirgas EPSG:3116 → WGS84, municipio según etl/verificar_municipios.py
 
 const MUNICIPIOS = [
   { id: 'URI', name: 'Uribia',             zona: 'Alta',  lat: 11.71, lon: -72.27 },
@@ -14,6 +14,10 @@ const MUNICIPIOS = [
   { id: 'SJC', name: 'San Juan del Cesar', zona: 'Baja',  lat: 10.77, lon: -73.00 },
   { id: 'FON', name: 'Fonseca',            zona: 'Baja',  lat: 10.89, lon: -72.85 },
   { id: 'DIS', name: 'Distracción',        zona: 'Baja',  lat: 10.90, lon: -72.90 },
+  { id: 'MOL', name: 'El Molino',          zona: 'Baja',  lat: 10.65, lon: -72.92 },
+  { id: 'JAG', name: 'La Jagua del Pilar', zona: 'Baja',  lat: 10.51, lon: -73.07 },
+  { id: 'URM', name: 'Urumita',            zona: 'Baja',  lat: 10.56, lon: -73.01 },
+  { id: 'VIL', name: 'Villanueva',         zona: 'Baja',  lat: 10.60, lon: -72.98 },
 ];
 
 const TIPOS   = ['Pozo', 'Aljibe', 'Manantial'];
