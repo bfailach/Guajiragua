@@ -13,12 +13,12 @@ const INI_SIMPLE = {
   'Crítico':    'No apta para beber',
 };
 const INI_DESC = {
-  'Apta':       'La sal y la acidez están dentro de lo aceptable.',
-  'Precaución': 'El agua está algo salada o su acidez está fuera de lo normal.',
+  'Apta':       'La sal y la acidez están dentro de lo aceptable. No se han medido bacterias, nitratos ni metales.',
+  'Precaución': 'El agua tiene más sal de la que permite la norma para beber, o su acidez está fuera de lo normal.',
   'Crítico':    'El agua tiene demasiada sal o acidez para tomarla.',
 };
 const INI_USOS = {
-  'Apta':       [['Beber', 'Sí, después de hervirla'], ['Cocinar', 'Sí'], ['Teteros de bebé', 'Sí, con agua hervida'], ['Bañarse y lavar', 'Sí']],
+  'Apta':       [['Beber', 'Solo después de hervirla'], ['Cocinar', 'Sí'], ['Teteros de bebé', 'Mejor agua tratada'], ['Bañarse y lavar', 'Sí']],
   'Precaución': [['Beber', 'Mejor otra fuente sin problemas'], ['Cocinar', 'Mejor otra fuente sin problemas'], ['Teteros de bebé', 'No'], ['Bañarse y lavar', 'Sí']],
   'Crítico':    [['Beber', 'No'], ['Cocinar', 'No'], ['Teteros de bebé', 'No'], ['Bañarse y lavar', 'Sí']],
 };
@@ -60,12 +60,12 @@ function iniMotivo(p) {
   const c = GJ.UMBRALES.critico, w = GJ.UMBRALES.precaucion, m = [];
   const has = v => v != null && !isNaN(v);
   if ((has(p.cond) && p.cond > c.condMax) || (has(p.sal) && p.sal > c.salMax)) m.push('tiene demasiada sal para beberla');
-  else if (has(p.cond) && p.cond > w.condMax) m.push('está algo salada: tiene más sal de la recomendada para beberla todos los días');
+  else if (has(p.cond) && p.cond > w.condMax) m.push('tiene más sal de la que permite la norma para beberla todos los días');
   if (has(p.ph) && p.ph < c.phMin) m.push('es demasiado ácida');
   else if (has(p.ph) && p.ph < w.phMin) m.push('es algo ácida');
   else if (has(p.ph) && p.ph > c.phMax) m.push('es demasiado alcalina');
   else if (has(p.ph) && p.ph > w.phMax) m.push('es algo alcalina');
-  return m.length ? 'El agua ' + m.join(' y ') + '.' : 'La sal y la acidez están dentro de lo aceptable.';
+  return m.length ? 'El agua ' + m.join(' y ') + '.' : 'La sal y la acidez están dentro de lo aceptable. No se han medido bacterias, nitratos ni metales.';
 }
 
 // Porcentajes enteros que suman 100 (mayor residuo)
@@ -477,6 +477,10 @@ function PageInicio() {
             </div>
             <div className="nota">Medición más reciente de cada fuente · {iniMesAnio(ultima)}</div>
           </div>
+          <p className="nota-municipios" style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-2)', margin: '0 0 16px', maxWidth: 760 }}>
+            Cada fuente se asignó a la cabecera municipal más cercana, no al municipio donde está. Cerca de los límites puede aparecer
+            en un municipio vecino, y las de Villanueva, Urumita, El Molino y La Jagua del Pilar figuran en San Juan del Cesar.
+          </p>
           <div className="ini-municipios">
             <div className="tabla-caja">
               <table className="muni-tabla">

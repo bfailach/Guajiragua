@@ -19,14 +19,9 @@ def get_kpis(temporada: Optional[str] = Query(None, description="Seca | Húmeda"
         activos  = row.get("activos")  or 0
         criticos = row.get("criticos") or 0
         aptos    = row.get("aptos")    or 0
-        ph       = float(row.get("ph_promedio")   or 0)
-        sal      = float(row.get("sal_promedio")  or 0)
-        cond     = float(row.get("cond_promedio") or 0)
+        num      = lambda k: None if row.get(k) is None else float(row[k])  # noqa: E731
 
         cobertura = round(100 * activos / max(total, 1), 1)
-        k_ph      = min(1.0, max(0.0, (ph - 5.8) / (8.5 - 5.8)))
-        iph       = round(100 * (aptos / max(total, 1)) * k_ph, 1)
-        ida       = round(min(100, (sal / 3.5) * 50 + (cond / 5000) * 50), 1)
 
         return {
             "total":        total,
@@ -35,12 +30,10 @@ def get_kpis(temporada: Optional[str] = Query(None, description="Seca | Húmeda"
             "precaucion":   row.get("precaucion") or 0,
             "aptos":        aptos,
             "coberturaPct": cobertura,
-            "phPromedio":   ph,
-            "condPromedio": cond,
-            "salPromedio":  sal,
-            "tempPromedio": float(row.get("temp_promedio") or 0),
-            "iph":          iph,
-            "ida":          ida,
+            "phPromedio":   num("ph_promedio"),
+            "condPromedio": num("cond_promedio"),
+            "salPromedio":  num("sal_promedio"),
+            "tempPromedio": num("temp_promedio"),
         }
     except Exception:
         logging.exception("Error en /api/kpis")
