@@ -26,7 +26,7 @@
 
 Guajiragua es un sistema de inteligencia de negocios para el monitoreo de la calidad del agua subterránea en el departamento de La Guajira, Colombia.
 
-Integra 1.735 mediciones fisicoquímicas de pozos, aljibes y manantiales de 11 municipios en una bodega de datos con modelo estrella. Las expone mediante una API REST y las presenta en un tablero web con mapa, tendencias estacionales, alertas por umbral y generación de reportes. Incluye una página de inicio con información en lenguaje sencillo para los habitantes de La Guajira.
+Integra 1.735 mediciones fisicoquímicas de pozos, aljibes y manantiales de 15 municipios en una bodega de datos con modelo estrella. Las expone mediante una API REST y las presenta en un tablero web con mapa, tendencias estacionales, alertas por umbral y generación de reportes. Incluye una página de inicio con información en lenguaje sencillo para los habitantes de La Guajira.
 
 La bodega de datos sigue la metodología de modelado dimensional de Kimball.
 
@@ -112,7 +112,7 @@ Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el 
 
 - **Mapa satelital.** Ocupa la primera pantalla: una imagen satelital de La Guajira (Esri World Imagery) con los límites de los municipios y una etiqueta por cada uno de los 11, unida a su punto por una línea. La etiqueta muestra la parte de sus fuentes sin problemas detectados, en verde (70 % o más), naranja (45–69 %) o rojo (menos de 45 %). Las etiquetas se reparten en dos columnas a los lados del departamento para que ninguna tape a otra, ni al título, la leyenda o el resumen. Fuera del departamento la imagen se oscurece. El mapa no pasa del alto de la ventana, así que la leyenda y la atribución de las imágenes se ven sin desplazarse.
 - **Resumen del municipio.** Al tocar una etiqueta, su resumen aparece en un panel a la derecha del mapa: la parte de fuentes sin problemas, una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber"), el número de fuentes en cada estado y un botón para buscar las fuentes cercanas. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
-- **Tabla de municipios.** Los 11 municipios con su número de fuentes, una barra con la distribución por estado y la parte sin problemas. Al elegir uno, la página sube al mapa con su resumen.
+- **Tabla de municipios.** Los 15 municipios con su número de fuentes, una barra con la distribución por estado y la parte sin problemas. Al elegir uno, la página sube al mapa con su resumen.
 - **Fuentes cerca de ti.** Con la ubicación del teléfono, lista las fuentes más cercanas, su distancia y su estado, e indica a qué distancia está la fuente sin problemas más cercana. El detalle de cada una explica en lenguaje sencillo por qué tiene ese estado, qué hacer con el agua y los valores medidos. La ubicación se usa solo en el navegador y no se envía a ningún servidor.
 - **Qué hacer con el agua.** Una tabla con los usos (beber, cocinar, teteros de bebé, bañarse y lavar) según el estado de la fuente, presentados como "Sin problemas detectados" (`Apta`), "Usar con cuidado" (`Precaución`) y "No apta para beber" (`Crítico`). No se usa "potable", porque las mediciones no incluyen análisis microbiológico. Por eso la página recomienda hervir el agua de cualquier fuente antes de beberla, aclara que hervir no le quita la sal e indica acudir al centro de salud si alguien se enferma.
 
@@ -124,7 +124,7 @@ Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el 
 |----------|-------|
 | Fuente | `Mapa_PH_Guajira.csv` (Servicio Geológico Colombiano / Corpoguajira) |
 | Mediciones | 1.735 |
-| Municipios | 11: Uribia, Riohacha, Albania, San Juan del Cesar, Maicao, Manaure, Hatonuevo, Fonseca, Dibulla, Barrancas, Distracción |
+| Municipios | Los 15 del departamento: Uribia, Riohacha, Maicao, Manaure, Albania, San Juan del Cesar, Fonseca, Urumita, Villanueva, Barrancas, Dibulla, La Jagua del Pilar, El Molino, Hatonuevo, Distracción |
 | Tipos de captación | Pozo, aljibe, manantial |
 | Campañas | Época seca, febrero de 2026 (1.543 mediciones); época húmeda, octubre de 2025 (192 mediciones) |
 | Variables | pH, conductividad eléctrica (µS/cm), salinidad (mS/cm), temperatura (°C), sólidos totales disueltos (mg/L), profundidad (m) |
@@ -137,7 +137,7 @@ Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el 
 | Salinidad | 65 | 0 | El sensor no registró el dato |
 | Sólidos totales disueltos | 64 | 0 | El sensor no registró el dato |
 | Temperatura | 27 | 0 °C | El sensor no registró el dato |
-| Profundidad | 703 | 10 m | Valor de relleno: aparece en el 40 % de los registros y en los 11 municipios |
+| Profundidad | 703 | 10 m | Valor de relleno: aparece en el 40 % de los registros y en los 11 municipios asignados entonces |
 
 La sonda multiparámetro calcula la salinidad y los sólidos disueltos a partir de la conductividad (aproximadamente 0,00055 y 0,49 veces su valor). Por eso un 0 en esas variables con conductividad normal indica un dato no registrado. No se imputan.
 
@@ -271,7 +271,7 @@ En el editor SQL de Supabase, ejecutar en orden:
 3. `api/migraciones/002_seguridad_rls.sql`, que activa RLS y deja la base accesible solo con la clave secreta
 4. `api/migraciones/003_registrar_medicion.sql`, la función que usa la API para registrar puntos nuevos
 
-En una base cargada antes de la corrección de valores ausentes, ejecutar además `api/migraciones/001_valores_ausentes.sql`. En una base cargada con el umbral anterior de conductividad (2.500 µS/cm), ejecutar `api/migraciones/004_umbral_conductividad.sql`, que recalcula el estado de las mediciones. Las dos son idempotentes.
+En una base cargada antes de la corrección de valores ausentes, ejecutar además `api/migraciones/001_valores_ausentes.sql`. En una base cargada con el umbral anterior de conductividad (2.500 µS/cm), ejecutar `api/migraciones/004_umbral_conductividad.sql`, que recalcula el estado de las mediciones. Las dos son idempotentes. En una base cargada con los municipios asignados por cercanía, ejecutar `api/migraciones/005_municipio_por_coordenadas.sql`: comprueba que las 400 mediciones estén donde espera y, si no, no cambia nada. `005_municipio_por_coordenadas_deshacer.sql` la revierte.
 
 ### 2. API
 
@@ -320,11 +320,11 @@ pip install -r api/requirements.txt pandas openpyxl httpx pytest
 pytest tests/test_datos.py
 ```
 
-**Pruebas de la interfaz.** `tests/e2e.py` abre la versión compilada en Chrome sin ventana y hace cerca de mil comprobaciones en escritorio y en celular:
+**Pruebas de la interfaz.** `tests/e2e.py` abre la versión compilada en Chrome sin ventana y hace unas 1.500 comprobaciones en escritorio y en celular:
 
 - cada sección carga sin errores de JavaScript y sin desplazamiento horizontal;
 - el menú no se mueve al cambiar de sección, cada sección cabe en la barra y el menú no tapa el encabezado;
-- en el inicio, en siete tamaños de pantalla: las 11 etiquetas del mapa con su nombre y su línea, sin chocar entre sí ni con el título, la leyenda o el resumen; la leyenda y la atribución visibles sin desplazarse; el nombre del menú, el título y la leyenda alineados;
+- en el inicio, en siete tamaños de pantalla: las 15 etiquetas del mapa con su nombre y su línea, sin chocar entre sí ni con el título, la leyenda, la atribución de las imágenes o el resumen; la leyenda y la atribución visibles sin desplazarse; el nombre del menú, el título y la leyenda alineados;
 - la elección de municipio desde el mapa y desde la tabla, las fuentes cercanas con una ubicación simulada, el detalle de una fuente y la tabla de qué hacer;
 - el mapa de Información fisicoquímica, los filtros de tendencias y alertas, el acceso de administración y la búsqueda de puntos;
 - en el celular: el mapa a pantalla completa, botones a todo el ancho, el detalle de una fuente desde abajo, las alertas como tarjetas y las leyendas sin cortes.
@@ -402,7 +402,7 @@ def crear_medicion(...):
 
 ## Limitaciones conocidas
 
-- **Municipio asignado por cercanía.** A cada medición se le asignó la cabecera municipal más cercana, no el municipio donde está. Con los límites del DANE incluidos en el repositorio, 1.165 de las 1.735 coinciden, 514 están en otro municipio y 56 quedan fuera de los contornos (costa o borde simplificado). De las 514, 137 están en Villanueva, Urumita, El Molino y La Jagua del Pilar, que no aparecen en la aplicación. Las cifras por municipio son aproximadas. `python etl/verificar_municipios.py --csv diferencias.csv` produce la lista para revisarla con la fuente.
+- **Municipios cerca de los límites.** El municipio se asignó al principio por cercanía a la cabecera. Las 400 mediciones que estaban a 2 km o más del municipio asignado se pasaron al que indican sus coordenadas, con los límites del DANE incluidos en el repositorio. Quedan 114 que caen en un municipio vecino por menos de 2 km y 56 fuera de los contornos (costa o borde simplificado): conservan el municipio original, porque los contornos simplificados no alcanzan para decidirlas. El corte de 2 km es un criterio de esta revisión, no una norma. `python etl/verificar_municipios.py --csv diferencias.csv` produce la lista.
 - **Dos campañas.** Los datos cubren febrero de 2026 (época seca) y octubre de 2025 (época húmeda). No hay valores para los demás meses, y la aplicación no los estima.
 - **Fuente original.** `Mapa_PH_Guajira.csv` no está en el repositorio, así que la conversión de coordenadas y la asignación de municipios no se pueden repetir desde aquí.
 - **Épocas no comparables del todo.** Las dos campañas no midieron las mismas fuentes (1.543 mediciones en época seca y 192 en lluvias), por lo que la comparación entre épocas es orientativa. La página lo indica.

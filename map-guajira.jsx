@@ -15,6 +15,10 @@ const NAME_MAP = {
   SJC: ['SAN JUAN DEL CESAR'],
   FON: ['FONSECA'],
   DIS: ['DISTRACCIÓN', 'DISTRACCION'],
+  MOL: ['EL MOLINO'],
+  JAG: ['LA JAGUA DEL PILAR'],
+  URM: ['URUMITA'],
+  VIL: ['VILLANUEVA'],
 };
 
 function muniIdFromFeature(feat) {
@@ -29,6 +33,7 @@ function muniIdFromFeature(feat) {
     '44847':'URI', '44560':'MAN', '44430':'MAI', '44001':'RIO',
     '44035':'ALB', '44090':'DIB', '44378':'HAT', '44078':'BAR',
     '44650':'SJC', '44279':'FON', '44098':'DIS',
+    '44110':'MOL', '44420':'JAG', '44855':'URM', '44874':'VIL',
   };
   return CODE_MAP[code] || null;
 }

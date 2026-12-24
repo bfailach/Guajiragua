@@ -140,8 +140,8 @@ function DetalleFuente({ p, km, onClose }) {
 // departamento, unidas a su municipio por una línea; Uribia va encima de su punto.
 // Así ninguna etiqueta tapa a otra.
 const INI_LADO = {
-  RIO: 'izq', DIB: 'izq', HAT: 'izq', DIS: 'izq', SJC: 'izq',
-  URI: 'arriba', MAN: 'der', MAI: 'der', ALB: 'der', BAR: 'der', FON: 'der',
+  RIO: 'izq', DIB: 'izq', HAT: 'izq', DIS: 'izq', SJC: 'izq', URM: 'izq', JAG: 'izq',
+  URI: 'arriba', MAN: 'der', MAI: 'der', ALB: 'der', BAR: 'der', FON: 'der', MOL: 'der', VIL: 'der',
 };
 const INI_LIMITES = [[10.38, -73.68], [12.46, -71.10]];
 const INI_ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
@@ -199,7 +199,8 @@ function ubicarEtiquetas(munis, pos, anchos) {
     if (lado === 'izq') colX = Math.max(colX, anchoMax + 8);
     else colX = Math.min(colX, panelIzq - anchoMax);
     const orden = grupo.slice().sort((a, b) => a.y - b.y);
-    const paso = alto + sep;
+    // Si la columna no cabe con la separación normal, las etiquetas se acercan
+    const paso = Math.max(alto + 2, Math.min(alto + sep, (maxY - minY) / Math.max(1, grupo.length - 1)));
     orden.forEach((e, i) => { e.ly = Math.max(e.y, minY, i ? orden[i - 1].ly + paso : -Infinity); });
     for (let i = orden.length - 1; i >= 0; i--) {
       const tope = i === orden.length - 1 ? maxY : orden[i + 1].ly - paso;
@@ -207,7 +208,9 @@ function ubicarEtiquetas(munis, pos, anchos) {
     }
     orden.forEach(e => { e.lx = colX; fuera.push(e); });
   };
-  const abajo = h - (movil ? 78 : Math.max(90, h * 0.12));
+  const abajo = h - (movil ? 92 : Math.max(90, h * 0.12));
+  // La columna izquierda termina encima de la leyenda
+  const abajoIzq = pos.leyendaArriba ? Math.min(abajo, pos.leyendaArriba - alto / 2 - 8) : abajo;
   const debajoTexto = (pos.textoAbajo || 0) + alto / 2 + 14;
   // Uribia primero; la columna derecha empieza debajo de su etiqueta
   let minDer = movil ? debajoTexto : 90;
@@ -222,7 +225,7 @@ function ubicarEtiquetas(munis, pos, anchos) {
     minDer = Math.max(minDer, e.ly + alto + sep);
     fuera.push(e);
   });
-  columna(base.filter(e => e.lado === 'izq'), 'izq', debajoTexto, abajo);
+  columna(base.filter(e => e.lado === 'izq'), 'izq', debajoTexto, abajoIzq);
   columna(base.filter(e => e.lado === 'der'), 'der', minDer, abajo);
   return fuera;
 }
@@ -260,7 +263,8 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
       munis.forEach(m => { const p = map ? map.latLngToContainerPoint([m.lat, m.lon]) : lineal(m, w, h); pts[m.id] = [p.x, p.y]; });
       const t = textoRef.current;
       const panel = document.querySelector('.muni-panel');
-      setPos({ w, h, pts, textoAbajo: t ? t.offsetTop + t.offsetHeight : 0, textoDerecha: t ? t.offsetLeft + t.offsetWidth : 0, panelIzq: panel ? panel.offsetLeft : 0 });
+      const leyenda = document.querySelector('.hero-leyenda');
+      setPos({ w, h, pts, textoAbajo: t ? t.offsetTop + t.offsetHeight : 0, textoDerecha: t ? t.offsetLeft + t.offsetWidth : 0, panelIzq: panel ? panel.offsetLeft : 0, leyendaArriba: leyenda ? leyenda.offsetTop : 0 });
     };
     const encuadrar = () => {
       if (!map) return;
@@ -494,8 +498,8 @@ function PageInicio() {
             <div className="nota">Medición más reciente de cada fuente · {iniMesAnio(ultima)}</div>
           </div>
           <p className="nota-municipios" style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-2)', margin: '0 0 16px', maxWidth: 760 }}>
-            Cada fuente se asignó a la cabecera municipal más cercana, no al municipio donde está. Cerca de los límites puede aparecer
-            en un municipio vecino, y las de Villanueva, Urumita, El Molino y La Jagua del Pilar figuran en San Juan del Cesar.
+            El municipio sale de las coordenadas de cada fuente. A menos de 2 km de un límite municipal, una fuente puede
+            figurar en el municipio vecino, porque los contornos disponibles están simplificados.
           </p>
           <div className="ini-municipios">
             <div className="tabla-caja">
