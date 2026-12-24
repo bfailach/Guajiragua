@@ -268,6 +268,12 @@
         setMsg(`CARGANDO ${allPoints.length.toLocaleString('es-CO')} / ${total.toLocaleString('es-CO')} MEDICIONES…`);
       }
 
+      // Una descarga incompleta o con repetidos no reemplaza la copia incluida
+      const distintos = new Set(allPoints.map(p => p.id)).size;
+      if (distintos !== allPoints.length || allPoints.length < total) {
+        throw new Error(`descarga incompleta: ${distintos} de ${total} mediciones`);
+      }
+
       // 3. Reemplazar datos estáticos
       window.GJ_REAL_POINTS = allPoints;
       window.GJ_API_LIVE    = true;
