@@ -429,11 +429,22 @@ def nubes(pw):
     navegador = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'),
                                    args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     estado = "() => { const c = document.querySelector('.hero-nubes'); return c && c.dataset.estado; }"
+    # Espera el estado en vez de un tiempo fijo: un equipo cargado tarda más en desplazarse
+    def llega_a(p, valor):
+        try:
+            p.wait_for_function("v => { const c = document.querySelector('.hero-nubes'); return c && c.dataset.estado === v; }", arg=valor, timeout=15000)
+            return True
+        except Exception:
+            return False
+    # Reloj parejo para los cuadros: sin él, un equipo lento deja las nubes quietas (como debe ser)
+    reloj = """(() => { const pedir = window.requestAnimationFrame.bind(window); let t = performance.now();
+        window.requestAnimationFrame = f => pedir(() => f(t += 34)); })()"""
     for ancho, alto in [(1440, 900), (390, 844)]:
         ctx, p, errores, _ = abrir(navegador, ancho, alto)
+        p.add_init_script(reloj)
         ir(p, '')
         n = f'nubes {ancho}x{alto}'
-        comprobar(p.evaluate(estado) == 'en-movimiento', f'{n}: se mueven', p.evaluate(estado))
+        comprobar(llega_a(p, 'en-movimiento'), f'{n}: se mueven', p.evaluate(estado))
         caja, hero = p.locator('.hero-nubes').bounding_box(), p.locator('.ini-hero').bounding_box()
         comprobar(all(abs(caja[k] - hero[k]) <= 1 for k in caja), f'{n}: cubren todo el mapa', (caja, hero))
         orden = p.evaluate("""() => ['.leaflet-tile-pane', '.leaflet-nubes-pane', '.leaflet-overlay-pane']
@@ -444,12 +455,12 @@ def nubes(pw):
         p.set_viewport_size({'width': ancho - 40, 'height': alto - 60}); p.wait_for_timeout(500)
         caja, hero = p.locator('.hero-nubes').bounding_box(), p.locator('.ini-hero').bounding_box()
         comprobar(all(abs(caja[k] - hero[k]) <= 1 for k in caja), f'{n}: siguen al mapa al cambiar la ventana', (caja, hero))
-        p.evaluate('window.scrollTo(0, document.body.scrollHeight)'); p.wait_for_timeout(500)
-        comprobar(p.evaluate(estado) == 'quieto', f'{n}: se detienen fuera de la pantalla')
-        p.evaluate('window.scrollTo(0, 0)'); p.wait_for_timeout(500)
-        comprobar(p.evaluate(estado) == 'en-movimiento', f'{n}: siguen al volver')
-        p.evaluate("location.hash = '#/alertas'"); p.wait_for_timeout(500)
-        p.evaluate("location.hash = '#/'"); p.wait_for_timeout(900)
+        p.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+        comprobar(llega_a(p, 'quieto'), f'{n}: se detienen fuera de la pantalla', p.evaluate(estado))
+        p.evaluate('window.scrollTo(0, 0)')
+        comprobar(llega_a(p, 'en-movimiento'), f'{n}: siguen al volver', p.evaluate(estado))
+        p.evaluate("location.hash = '#/alertas'"); p.wait_for_selector('.hero-nubes', state='detached')
+        p.evaluate("location.hash = '#/'"); p.wait_for_selector('.hero-nubes', state='attached')
         comprobar(p.locator('.hero-nubes').count() == 1, f'{n}: una sola capa al volver al inicio')
         comprobar(not errores_reales(errores), f'{n}: sin errores', errores_reales(errores)[:3])
         ctx.close()
