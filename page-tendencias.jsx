@@ -1,8 +1,7 @@
 // Página de Análisis de tendencias — comparativa seca vs húmeda
 
 // ── Comparación por municipio: un punto por época, unidos por una línea ──────
-// Usa solo valores medidos (promedios de cada campaña), a diferencia de la curva
-// mensual, que es en su mayor parte estimada.
+// Usa solo valores medidos: el promedio de cada campaña.
 function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
   const movil = useIsMobile();
   const prom = (lista) => {
@@ -81,7 +80,6 @@ function ComparacionMunicipios({ pts, variable, unit, ejes, fmt }) {
 function PageTendencias() {
   const [variable, setVariable] = useState('ph');     // ph | sal | cond | temp
   const [zona, setZona] = useState('Todas');          // Alta | Media | Baja | Todas
-  const [verEstimado, setVerEstimado] = useState(false); // curva mensual estimada
 
   const muniRows = GJ.MUNI_AGG.filter(m => zona === 'Todas' || m.zona === zona);
 
@@ -111,7 +109,7 @@ function PageTendencias() {
   }[variable];
 
   // ── Valores medidos: febrero (época seca) y octubre (época húmeda) ─────────
-  // Son los únicos meses con medición; el resto de la curva es una estimación.
+  // Son los únicos meses con medición.
   const MES_SECA = 1, MES_HUM = 9;
   const medSeca = seriesA[MES_SECA];
   const medHum  = seriesB[MES_HUM];
@@ -201,39 +199,15 @@ function PageTendencias() {
       {/* Main chart */}
       <div className="grid" style={{gridTemplateColumns:'1.6fr 1fr', gap:16, marginBottom:16}}>
         <div className="card card-pad">
-          <SecTitle title={`${variableMeta.label} · época seca y de lluvias`}
-                    right={
-                      <Seg options={[{value:'municipios', label:'Por municipio'}, {value:'mensual', label:'Curva mensual'}]}
-                           value={verEstimado ? 'mensual' : 'municipios'}
-                           onChange={v => setVerEstimado(v === 'mensual')} />
-                    } />
-          {!verEstimado && (
-            <ComparacionMunicipios
-              pts={zonaPts} variable={variable} unit={variableMeta.unit} ejes={ejes}
-              fmt={v => variable === 'cond' ? GJ.fmtMiles(v) : GJ.fmtNum(v)} />
-          )}
-          {verEstimado && (
-            <DualLineChart
-              months={GJ.MONTHS}
-              seriesA={seriesA} seriesB={seriesB}
-              labelA="Época seca" labelB="Época de lluvias" colorA="#111111" colorB="#8A8A8A"
-              unit={variableMeta.unit}
-              realIdx={[MES_SECA, MES_HUM]}
-              yMin={ejes.yMin} yMax={ejes.yMax} banda={ejes.banda} ticks={ejes.ticks}
-              tickFormat={v => {
-                if (variable === 'cond') return v.toLocaleString('es-CO', {maximumFractionDigits:0});
-                if (variable === 'temp') return GJ.fmtNum(v, 1);
-                if (variable === 'sal')  return GJ.fmtNum(v, 2);
-                return GJ.fmtNum(v, 1);
-              }} />
-          )}
+          <SecTitle title={`${variableMeta.label} · época seca y de lluvias`} />
+          <ComparacionMunicipios
+            pts={zonaPts} variable={variable} unit={variableMeta.unit} ejes={ejes}
+            fmt={v => variable === 'cond' ? GJ.fmtMiles(v) : GJ.fmtNum(v)} />
 
           {/* Nota metodológica */}
           <p style={{fontSize:13, color:'var(--text-2)', margin:'12px 0 0', lineHeight:1.5, padding:'10px 12px', background:'var(--surface-2)', border:'1px solid var(--border)', borderRadius:3}}>
             Solo hay mediciones en <b style={{fontWeight:600, color:'var(--text)'}}>febrero</b> (época seca) y <b style={{fontWeight:600, color:'var(--text)'}}>octubre</b> (época de lluvias).
-            {verEstimado
-              ? ' En la curva mensual, los puntos llenos son esas mediciones; los demás meses son una estimación con factores estacionales.'
-              : ' Cada fila compara el promedio de las dos épocas en un municipio. Un solo punto indica que esa época no tiene medición ahí.'}
+            {' '}Cada fila compara el promedio de las dos épocas en un municipio. Un solo punto indica que esa época no tiene medición ahí.
           </p>
 
           {/* Valores medidos y diferencia entre épocas */}

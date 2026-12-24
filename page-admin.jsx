@@ -28,7 +28,7 @@ function exportCSV(pts) {
 // ── Detail Modal ─────────────────────────────────────────────
 function DetailModal({ point, onClose }) {
   const ph = point.ph;
-  const phOk = ph >= 6.5 && ph <= 8.5;
+  const U = GJ.UMBRALES, phOk = ph >= U.precaucion.phMin && ph <= U.precaucion.phMax;
   const rows = [
     ['Municipio', point.muniName],
     ['Zona',      point.zona + ' Guajira'],
@@ -40,10 +40,10 @@ function DetailModal({ point, onClose }) {
   ];
   const metrics = [
     { label:'pH',           value: GJ.fmtNum(point.ph), unit:'',       warn: !phOk },
-    { label:'Conductividad',value: GJ.fmtMiles(point.cond), unit:'µS/cm', warn: point.cond > 2500 },
-    { label:'Salinidad',    value: GJ.fmtNum(point.sal, 3), unit:'mS/cm', warn: point.sal > 2.0 },
+    { label:'Conductividad',value: GJ.fmtMiles(point.cond), unit:'µS/cm', warn: point.cond > U.precaucion.condMax },
+    { label:'Salinidad',    value: GJ.fmtNum(point.sal, 3), unit:'mS/cm', warn: point.sal > U.critico.salMax },
     { label:'Temperatura',  value: GJ.fmtNum(point.temp), unit:'°C',      warn: false },
-    { label:'STD',          value: GJ.fmtMiles(point.std),  unit:'mg/L',  warn: point.std > 5000 },
+    { label:'STD',          value: GJ.fmtMiles(point.std),  unit:'mg/L',  warn: false },
     { label:'Profundidad',  value: GJ.fmtNum(point.prof, 1), unit:'m',    warn: false },
   ];
   return (

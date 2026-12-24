@@ -379,98 +379,6 @@ function Heatmap({ rows, cols, getValue, format = v => v, nivel = () => null }) 
   );
 }
 
-// ── Dual-line chart (seca vs húmeda) ─────────────────────────────
-// realIdx: índices de los meses con medición real. Si se indica, el resto de la
-// curva se dibuja punteada (estimada) y los meses medidos se destacan.
-function DualLineChart({ months, seriesA, seriesB, labelA, labelB, colorA = '#111111', colorB = '#8A8A8A', yMin, yMax, unit, tickFormat, realIdx, banda, ticks: nTicks = 4 }) {
-  const hayEstimados = Array.isArray(realIdx);
-  const esReal = i => !hayEstimados || realIdx.includes(i);
-  // En el celular se dibuja con menos ancho para que los textos sigan legibles
-  const movil = useIsMobile();
-  const w = movil ? 360 : 760, h = movil ? 220 : 240, padL = 40, padR = 12, padT = 16, padB = 28;
-  const clipId = useMemo(() => 'dlc-' + Math.random().toString(36).slice(2), []);
-  const all = [...seriesA, ...seriesB].filter(v => v != null);
-  if (!all.length) return null;
-  // Auto-range from data if no fixed bounds provided, with 5% padding
-  const dataMin = Math.min(...all);
-  const dataMax = Math.max(...all);
-  const pad = (dataMax - dataMin) * 0.08 || dataMin * 0.05;
-  const min = yMin != null ? Math.min(yMin, dataMin - pad) : dataMin - pad;
-  const max = yMax != null ? Math.max(yMax, dataMax + pad) : dataMax + pad;
-  const step = (w - padL - padR) / (months.length - 1);
-  const yScale = (v) => padT + (1 - (v - min) / (max - min)) * (h - padT - padB);
-  function line(data, color) {
-    const pts = data.map((v, i) => v == null ? null : [padL + i * step, yScale(v), i, v]).filter(Boolean);
-    if (!pts.length) return null;
-    const d = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-    // Con un solo punto (solo la medición real) no se dibuja línea
-    return (
-      <g>
-        {pts.length > 1 && <path d={d} fill="none" stroke={color} strokeWidth="1.5"
-              strokeDasharray={hayEstimados ? '5 4' : undefined} opacity={hayEstimados ? 0.75 : 1} />}
-        {pts.map(p => esReal(p[2])
-          ? <circle key={p[2]} cx={p[0]} cy={p[1]} r={hayEstimados ? 5 : 2.4} fill={hayEstimados ? color : '#0f1419'} stroke={hayEstimados ? '#ffffff' : color} strokeWidth={hayEstimados ? 1.5 : 1.2}>
-              <title>{`${months[p[2]]} · medido · ${tickFormat ? tickFormat(p[3]) : GJ.fmtNum(p[3], 2)}`}</title>
-            </circle>
-          : <circle key={p[2]} cx={p[0]} cy={p[1]} r="2" fill="#ffffff" stroke={color} strokeWidth="1">
-              <title>{`${months[p[2]]} · estimado · ${tickFormat ? tickFormat(p[3]) : GJ.fmtNum(p[3], 2)}`}</title>
-            </circle>)}
-      </g>
-    );
-  }
-  // y grid
-  const ticks = nTicks;
-  const grid = [];
-  for (let i = 0; i <= ticks; i++) {
-    const v = min + (max - min) * (i / ticks);
-    const y = yScale(v);
-    grid.push(
-      <g key={i}>
-        <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="#d8d8d8" strokeWidth="0.5" strokeDasharray="2 4" />
-        <text x={padL - 8} y={y + 3} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#6b6b6b">{tickFormat ? tickFormat(v) : GJ.fmtNum(v, 2)}</text>
-      </g>
-    );
-  }
-  return (
-    <div>
-      <div className="flex between center" style={{marginBottom:8, flexWrap:'wrap', gap:8}}>
-        <div className="legend" style={{flexWrap:'wrap'}}>
-          <span><span className="sw" style={{background: colorA}}/>{labelA}</span>
-          <span><span className="sw" style={{background: colorB}}/>{labelB}</span>
-          {hayEstimados && <span><span style={{display:'inline-block', width:10, height:10, borderRadius:'50%', background:'#0f0f0f', marginRight:6, verticalAlign:'middle'}}/>Medido</span>}
-          {hayEstimados && [...seriesA, ...seriesB].filter(v => v != null).length > 2 && <span><span style={{display:'inline-block', width:16, borderTop:'1.5px dashed #0f0f0f', marginRight:6, verticalAlign:'middle'}}/>Estimado</span>}
-        </div>
-        <div className="mono" style={{fontSize:10, color:'var(--text-3)'}}>{conMu(unit)}</div>
-      </div>
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{display:'block'}}>
-        <defs>
-          <clipPath id={clipId}>
-            <rect x={padL} y={padT} width={w - padL - padR} height={h - padT - padB} />
-          </clipPath>
-        </defs>
-        {banda && (() => {
-          const y1 = yScale(Math.min(banda.to, max)), y2 = yScale(Math.max(banda.from, min));
-          return (
-            <g>
-              <rect x={padL} y={y1} width={w - padL - padR} height={Math.max(0, y2 - y1)} fill="#2E7D4F" opacity="0.07" />
-              <text x={w - padR - 4} y={y1 + 11} textAnchor="end" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace" fill="#1F6B40">{banda.label}</text>
-            </g>
-          );
-        })()}
-        {grid}
-        <g clipPath={`url(#${clipId})`}>
-          {line(seriesA, colorA)}
-          {line(seriesB, colorB)}
-        </g>
-        {months.map((m, i) => (
-          <text key={m} x={padL + i * step} y={h - 8} textAnchor="middle" fontSize="9" fontFamily="JetBrains Mono, ui-monospace, SF Mono, Menlo, monospace"
-                fill={hayEstimados && esReal(i) ? '#0f0f0f' : '#6b6b6b'} fontWeight={hayEstimados && esReal(i) ? 700 : 400}>{m}</text>
-        ))}
-      </svg>
-    </div>
-  );
-}
-
 // ── Alert row ────────────────────────────────────────────────────
 function AlertRow({ a }) {
   return (
@@ -535,6 +443,6 @@ function ToastStack() {
 
 Object.assign(window, {
   TopNav, PageHead, SecTitle, KpiCard, Spark, Chip, Seg, StatusPill,
-  StackBar, MuniBars, Histogram, Heatmap, DualLineChart, AlertRow,
+  StackBar, MuniBars, Histogram, Heatmap, AlertRow,
   Modal, ToastStack,
 });

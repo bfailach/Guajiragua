@@ -13,12 +13,12 @@ const INI_SIMPLE = {
   'Crítico':    'No apta para beber',
 };
 const INI_DESC = {
-  'Apta':       'La sal y la acidez están dentro de lo aceptable.',
-  'Precaución': 'El agua está algo salada o su acidez está fuera de lo normal.',
+  'Apta':       'La sal y la acidez están dentro de lo aceptable. No se han medido bacterias, nitratos ni metales.',
+  'Precaución': 'El agua tiene más sal de la que permite la norma para beber, o su acidez está fuera de lo normal.',
   'Crítico':    'El agua tiene demasiada sal o acidez para tomarla.',
 };
 const INI_USOS = {
-  'Apta':       [['Beber', 'Sí, después de hervirla'], ['Cocinar', 'Sí'], ['Teteros de bebé', 'Sí, con agua hervida'], ['Bañarse y lavar', 'Sí']],
+  'Apta':       [['Beber', 'Solo después de hervirla'], ['Cocinar', 'Sí'], ['Teteros de bebé', 'Mejor agua tratada'], ['Bañarse y lavar', 'Sí']],
   'Precaución': [['Beber', 'Mejor otra fuente sin problemas'], ['Cocinar', 'Mejor otra fuente sin problemas'], ['Teteros de bebé', 'No'], ['Bañarse y lavar', 'Sí']],
   'Crítico':    [['Beber', 'No'], ['Cocinar', 'No'], ['Teteros de bebé', 'No'], ['Bañarse y lavar', 'Sí']],
 };
@@ -60,12 +60,12 @@ function iniMotivo(p) {
   const c = GJ.UMBRALES.critico, w = GJ.UMBRALES.precaucion, m = [];
   const has = v => v != null && !isNaN(v);
   if ((has(p.cond) && p.cond > c.condMax) || (has(p.sal) && p.sal > c.salMax)) m.push('tiene demasiada sal para beberla');
-  else if (has(p.cond) && p.cond > w.condMax) m.push('está algo salada: tiene más sal de la recomendada para beberla todos los días');
+  else if (has(p.cond) && p.cond > w.condMax) m.push('tiene más sal de la que permite la norma para beberla todos los días');
   if (has(p.ph) && p.ph < c.phMin) m.push('es demasiado ácida');
   else if (has(p.ph) && p.ph < w.phMin) m.push('es algo ácida');
   else if (has(p.ph) && p.ph > c.phMax) m.push('es demasiado alcalina');
   else if (has(p.ph) && p.ph > w.phMax) m.push('es algo alcalina');
-  return m.length ? 'El agua ' + m.join(' y ') + '.' : 'La sal y la acidez están dentro de lo aceptable.';
+  return m.length ? 'El agua ' + m.join(' y ') + '.' : 'La sal y la acidez están dentro de lo aceptable. No se han medido bacterias, nitratos ni metales.';
 }
 
 // Porcentajes enteros que suman 100 (mayor residuo)
@@ -178,12 +178,13 @@ function bordesInternos(features) {
   return { anillos, tramos };
 }
 
-function ubicarEtiquetas(munis, pos) {
+function ubicarEtiquetas(munis, pos, anchos) {
   const { w, h, pts } = pos;
   const movil = w <= 780;
   const alto = movil ? 26 : 34, sep = movil ? 5 : 10, margen = movil ? 12 : 36;
   const nombre = n => movil && n === 'San Juan del Cesar' ? 'San Juan' : n;
-  const ancho = m => Math.round((movil ? 40 : 66) + nombre(m.name).length * (movil ? 6.1 : 7.6));
+  // El ancho medido en pantalla; el cálculo por letras solo sirve para el primer dibujo
+  const ancho = m => anchos[m.id] || Math.round((movil ? 40 : 66) + nombre(m.name).length * (movil ? 6.1 : 7.6));
   const panelIzq = movil ? w - 8 : (pos.panelIzq || w - 56 - 340) - 20;
   const base = munis.map(m => {
     const [x, y] = pts[m.id] || [0, 0];
@@ -231,6 +232,21 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
   const mapaRef = useRef(null);
   const textoRef = useRef(null);
   const [pos, setPos] = useState(null);
+  const [anchos, setAnchos] = useState({});
+
+  // Mide las etiquetas ya dibujadas: su ancho depende de la letra que cargue el navegador
+  const medir = () => {
+    const nuevos = {};
+    cajaRef.current.querySelectorAll('.hero-callout').forEach(b => { nuevos[b.dataset.muni] = Math.ceil(b.getBoundingClientRect().width); });
+    setAnchos(v => Object.keys(nuevos).every(k => v[k] === nuevos[k]) ? v : nuevos);
+  };
+  React.useLayoutEffect(() => { if (pos) medir(); }, [pos]);
+  useEffect(() => {
+    if (!document.fonts) return;
+    const alCargar = () => { if (cajaRef.current) medir(); };
+    document.fonts.addEventListener('loadingdone', alCargar);
+    return () => document.fonts.removeEventListener('loadingdone', alCargar);
+  }, []);
 
   useEffect(() => {
     const caja = cajaRef.current;
@@ -281,7 +297,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
     return () => { vivo = false; ro.disconnect(); if (map) map.remove(); };
   }, []);
 
-  const etiquetas = pos ? ubicarEtiquetas(munis, pos) : [];
+  const etiquetas = pos ? ubicarEtiquetas(munis, pos, anchos) : [];
 
   return (
     <section className="ini-hero" ref={cajaRef} aria-label="Mapa de La Guajira con el estado del agua por municipio">
@@ -309,7 +325,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
           <span key={'p' + e.id} className="hero-punto" style={{ left: e.x, top: e.y, background: INI_COLOR[iniNivel(e.pct)] }} />
         ))}
         {etiquetas.map(e => (
-          <button key={e.id} type="button" className={'hero-callout ' + e.lado + (sel === e.id ? ' sel' : '')}
+          <button key={e.id} data-muni={e.id} type="button" className={'hero-callout ' + e.lado + (sel === e.id ? ' sel' : '')}
                   style={{ left: e.lx, top: e.ly }} aria-pressed={sel === e.id} onClick={() => onSel(e.id)}
                   aria-label={`${e.name}: ${e.pct} % de ${e.n} fuentes sin problemas detectados`}>
             <span className="sw" style={{ background: INI_COLOR[iniNivel(e.pct)] }} />
@@ -477,6 +493,10 @@ function PageInicio() {
             </div>
             <div className="nota">Medición más reciente de cada fuente · {iniMesAnio(ultima)}</div>
           </div>
+          <p className="nota-municipios" style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-2)', margin: '0 0 16px', maxWidth: 760 }}>
+            Cada fuente se asignó a la cabecera municipal más cercana, no al municipio donde está. Cerca de los límites puede aparecer
+            en un municipio vecino, y las de Villanueva, Urumita, El Molino y La Jagua del Pilar figuran en San Juan del Cesar.
+          </p>
           <div className="ini-municipios">
             <div className="tabla-caja">
               <table className="muni-tabla">

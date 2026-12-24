@@ -32,7 +32,8 @@ def get_puntos(
             "id_medicion, ph, conductividad, salinidad, temperatura, std_mg_l, estado, "
             "dim_punto!inner(id_punto, tipo, uso, metodo, lat, lon, prof_m, activo, id_municipio), "
             "dim_tiempo!inner(fecha, temporada), "
-            "dim_municipio!inner(nombre, zona)"
+            "dim_municipio!inner(nombre, zona)",
+            count="exact",
         )
 
         if temporada: q = q.eq("dim_tiempo.temporada", temporada)
@@ -41,7 +42,9 @@ def get_puntos(
         if estado:    q = q.eq("estado", estado)
         if zona:      q = q.eq("dim_municipio.zona", zona)
 
-        q   = q.range(offset, offset + limit - 1)
+        # Sin un orden fijo, PostgreSQL puede devolver la misma fila en dos páginas
+        # y saltarse otra.
+        q   = q.order("id_medicion").range(offset, offset + limit - 1)
         res = q.execute()
 
         # Aplanar estructura anidada para que el frontend la consuma igual que real-data.js
@@ -72,7 +75,7 @@ def get_puntos(
                 "estado":    r.get("estado"),
             })
 
-        return {"total": len(data), "limit": limit, "offset": offset, "data": data}
+        return {"total": res.count if res.count is not None else len(data), "limit": limit, "offset": offset, "data": data}
     except Exception:
         logging.exception("Error en /api/puntos")
         raise HTTPException(status_code=500, detail="Error interno del servidor")

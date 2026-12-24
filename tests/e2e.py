@@ -14,7 +14,7 @@ no responde, los mosaicos del mapa reciben una imagen vacía y las fuentes
 tipográficas no se descargan. Leaflet se sirve desde LEAFLET_DIR si se indica
 (carpeta dist/ del paquete leaflet 1.9.4); si no, se descarga de unpkg.
 """
-import argparse, base64, functools, http.server, json, os, sys, threading, time
+import argparse, base64, functools, http.server, json, os, re, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist')
@@ -176,15 +176,15 @@ def diseno(navegador):
     filas = p.locator('.muni-tabla tbody tr')
     comprobar(filas.count() == 11, 'inicio: 11 municipios en la tabla', filas.count())
     texto = p.inner_text('.muni-panel')
-    comprobar('Uribia' in texto and '29' in texto, 'inicio: Uribia seleccionado al inicio', texto[:80])
+    comprobar('Uribia' in texto and '3%' in texto, 'inicio: Uribia seleccionado al inicio', texto[:80])
     p.click('.muni-tabla tbody tr:has-text("Riohacha") button')
     p.wait_for_timeout(200)
     texto = p.inner_text('.muni-panel')
-    comprobar('Riohacha' in texto and '60' in texto and '272' in texto, 'inicio: tabla cambia el municipio', texto[:120])
+    comprobar('Riohacha' in texto and '14%' in texto and '272' in texto, 'inicio: tabla cambia el municipio', texto[:120])
     p.click('.hero-callout:has-text("Albania")')
     p.wait_for_timeout(200)
     texto = p.inner_text('.muni-panel')
-    comprobar('Albania' in texto and '82' in texto, 'inicio: etiqueta del mapa cambia el municipio', texto[:80])
+    comprobar('Albania' in texto and '24%' in texto, 'inicio: etiqueta del mapa cambia el municipio', texto[:80])
     comprobar(p.locator('.muni-tabla tr[data-sel="true"]').inner_text().startswith('Albania'), 'inicio: fila marcada')
     cerca = p.locator('#cerca')
     comprobar(cerca.is_visible(), 'inicio: sección cerca de ti')
@@ -330,7 +330,7 @@ def diseno(navegador):
     ctx, p, errores, peticiones = abrir(navegador, 1440, 900)
     ir(p, '#/fisicoquimica')
     kpis = p.inner_text('.kpi-row')
-    for v in ['1.701', '7,33', '267', '374']:
+    for v in ['1.701', '7,33', '267', '1.012']:
         comprobar(v in kpis, f'fisico: indicador {v}', kpis[:160])
     p.wait_for_selector('.map-wrap .leaflet-tile', timeout=10000)
     comprobar(any('World_Imagery' in u for u in peticiones), 'fisico: mapa satelital')
@@ -355,9 +355,7 @@ def diseno(navegador):
     p.click('.seg button:has-text("Conductividad")')
     p.wait_for_timeout(300)
     comprobar(p.locator('.dumbbell-fila').count() == 11, 'tend: 11 municipios en el gráfico', p.locator('.dumbbell-fila').count())
-    p.click('.seg button:has-text("Curva mensual")')
-    p.wait_for_timeout(300)
-    comprobar(p.locator('svg path').count() > 0, 'tend: curva mensual dibuja')
+    comprobar('estimad' not in p.inner_text('main, .app').lower(), 'tend: sin valores estimados')
     comprobar(not errores_reales(errores), 'tend: sin errores', errores_reales(errores)[:3])
     ctx.close()
 
@@ -365,7 +363,7 @@ def diseno(navegador):
     ctx, p, errores, _ = abrir(navegador, 1440, 900)
     ir(p, '#/alertas')
     t = p.inner_text('main, .app')
-    comprobar('267' in t and '374' in t, 'alertas: totales por severidad')
+    comprobar('267' in t and '1.012' in t, 'alertas: totales por severidad')
     grupos = p.locator('.al-grupo-head')
     comprobar(grupos.count() == 11, 'alertas: 11 municipios', grupos.count())
     grupos.first.click()
@@ -388,6 +386,36 @@ def diseno(navegador):
     p.fill('input[placeholder^="Buscar"]', 'GJ-00010')
     p.wait_for_timeout(300)
     comprobar(p.locator('table tbody tr').count() == 1, 'admin: búsqueda', p.locator('table tbody tr').count())
+
+    # El reporte sale de las mismas mediciones que anuncia la pantalla
+    p.click('button:has-text("Generador de reportes")')
+    p.click('button:has-text("Personalizado") >> nth=-1')
+    p.locator('input[type="date"]').nth(0).fill('2026-02-01')
+    p.locator('input[type="date"]').nth(1).fill('2026-02-28')
+    esperado = p.evaluate("""() => { const x = GJ.ALL_POINTS.filter(m => m.fecha >= '2026-02-01' && m.fecha <= '2026-02-28');
+        return { n: x.length, crit: x.filter(m => m.estado === 'Crítico').length, texto: GJ.fmtMiles(x.length) }; }""")
+    comprobar(esperado['texto'] in p.inner_text('main, .app'), 'reporte: la pantalla anuncia las mediciones filtradas', esperado)
+    p.click('button:has-text("CSV")')
+    with p.expect_download() as d:
+        p.locator('button', has_text=re.compile('Generar reporte')).last.click()
+    lineas = open(d.value.path(), encoding='utf-8-sig', newline='').read().split('\r\n')
+    comprobar(len(lineas) - 1 == esperado['n'], 'reporte: el CSV trae todas las mediciones del periodo', (len(lineas) - 1, esperado))
+    p.wait_for_timeout(3300)
+    p.click('button:has-text("PDF")')
+    with p.expect_popup() as v:
+        p.locator('button', has_text=re.compile('Generar reporte')).last.click()
+    v.value.wait_for_load_state()
+    doc = v.value.inner_text('body')
+    criticas = v.value.locator('.kpi', has_text='Críticas').locator('.val').inner_text()
+    suma = sum(int(x.replace('.', '')) for x in v.value.locator('table >> nth=0').locator('tbody tr td:nth-child(3)').all_inner_texts())
+    comprobar(criticas == str(esperado['crit']), 'reporte: el PDF cuenta las críticas del periodo', (criticas, esperado))
+    comprobar(suma == esperado['n'], 'reporte: los municipios del PDF suman el total', (suma, esperado))
+    comprobar('IPH' not in doc, 'reporte: sin índices sin fuente')
+    if os.environ.get('CAPTURA_PDF'):
+        v.value.screenshot(path=os.environ['CAPTURA_PDF'], full_page=False)
+    p.wait_for_timeout(300)
+    if os.environ.get('CAPTURA_PDF'):
+        p.screenshot(path=os.environ['CAPTURA_PDF'].replace('.png', '-panel.png'), full_page=True)
     comprobar(not errores_reales(errores), 'admin: sin errores', errores_reales(errores)[:3])
     ctx.close()
 
