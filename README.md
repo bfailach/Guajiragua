@@ -110,7 +110,7 @@ Cada sección tiene su propia dirección, así que el botón Atrás, recargar y 
 
 Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el nombre Guajiragua del menú. Está dirigida a los habitantes de La Guajira:
 
-- **Mapa satelital.** Ocupa la primera pantalla: una imagen satelital de La Guajira (Esri World Imagery) con los límites de los municipios y una etiqueta por cada uno de los 11, unida a su punto por una línea. La etiqueta muestra la parte de sus fuentes sin problemas detectados, en verde (70 % o más), naranja (45–69 %) o rojo (menos de 45 %). Las etiquetas se reparten en dos columnas a los lados del departamento para que ninguna tape a otra, ni al título, la leyenda o el resumen. Fuera del departamento la imagen se oscurece. El mapa no pasa del alto de la ventana, así que la leyenda y la atribución de las imágenes se ven sin desplazarse.
+- **Mapa satelital.** Ocupa la primera pantalla: una imagen satelital de La Guajira (Esri World Imagery) con los límites de los municipios y una etiqueta por cada uno de los 15, unida a su punto por una línea. La etiqueta muestra la parte de sus fuentes sin problemas detectados, en verde (70 % o más), naranja (45–69 %) o rojo (menos de 45 %). Las etiquetas se reparten en dos columnas a los lados del departamento para que ninguna tape a otra, ni al título, la leyenda o el resumen. Fuera del departamento la imagen se oscurece. El mapa no pasa del alto de la ventana, así que la leyenda y la atribución de las imágenes se ven sin desplazarse.
 - **Resumen del municipio.** Al tocar una etiqueta, su resumen aparece en un panel a la derecha del mapa: la parte de fuentes sin problemas, una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber"), el número de fuentes en cada estado y un botón para buscar las fuentes cercanas. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
 - **Tabla de municipios.** Los 15 municipios con su número de fuentes, una barra con la distribución por estado y la parte sin problemas. Al elegir uno, la página sube al mapa con su resumen.
 - **Fuentes cerca de ti.** Con la ubicación del teléfono, lista las fuentes más cercanas, su distancia y su estado, e indica a qué distancia está la fuente sin problemas más cercana. El detalle de cada una explica en lenguaje sencillo por qué tiene ese estado, qué hacer con el agua y los valores medidos. La ubicación se usa solo en el navegador y no se envía a ningún servidor.
@@ -247,7 +247,8 @@ La fecha de cada alerta es la de la medición. No hay detección en tiempo real:
 │   └── .env.example
 ├── etl/
 │   ├── etl_guajira.py       Pipeline ETL de referencia (extracción, transformación, carga a Excel)
-│   └── verificar_municipios.py  Compara el municipio asignado con los límites del DANE
+│   ├── municipios_mgn2023.csv   Municipio de cada medición según los límites DANE 2023
+│   └── verificar_municipios.py  Compara el municipio asignado con los contornos simplificados
 ├── tests/
 │   ├── test_datos.py        Pruebas de la regla, el ETL, la API y los datos incluidos
 │   └── e2e.py               Pruebas de extremo a extremo del frontend compilado
@@ -271,7 +272,7 @@ En el editor SQL de Supabase, ejecutar en orden:
 3. `api/migraciones/002_seguridad_rls.sql`, que activa RLS y deja la base accesible solo con la clave secreta
 4. `api/migraciones/003_registrar_medicion.sql`, la función que usa la API para registrar puntos nuevos
 
-En una base cargada antes de la corrección de valores ausentes, ejecutar además `api/migraciones/001_valores_ausentes.sql`. En una base cargada con el umbral anterior de conductividad (2.500 µS/cm), ejecutar `api/migraciones/004_umbral_conductividad.sql`, que recalcula el estado de las mediciones. Las dos son idempotentes. En una base cargada con los municipios asignados por cercanía, ejecutar `api/migraciones/005_municipio_por_coordenadas.sql`: comprueba que las 400 mediciones estén donde espera y, si no, no cambia nada. `005_municipio_por_coordenadas_deshacer.sql` la revierte.
+En una base cargada antes de la corrección de valores ausentes, ejecutar además `api/migraciones/001_valores_ausentes.sql`. En una base cargada con el umbral anterior de conductividad (2.500 µS/cm), ejecutar `api/migraciones/004_umbral_conductividad.sql`, que recalcula el estado de las mediciones. Las dos son idempotentes. En una base cargada con los municipios asignados por cercanía, ejecutar `api/migraciones/005_municipio_por_coordenadas.sql`: comprueba que las 400 mediciones estén donde espera y, si no, no cambia nada. `005_municipio_por_coordenadas_deshacer.sql` la revierte. Después, `api/migraciones/006_municipio_limites_2023.sql` hace lo mismo con 126 mediciones; para revertir las dos, deshacer primero la 006.
 
 ### 2. API
 
@@ -403,7 +404,9 @@ def crear_medicion(...):
 ## Limitaciones conocidas
 
 - **Son datos recopilados, no un concepto técnico.** La aplicación reúne mediciones y las clasifica con reglas fijas. No certifica que el agua se pueda beber. Un especialista en calidad del agua debe revisar la unidad de la salinidad y los límites de la clasificación. De ellos, el de conductividad de 1.000 µS/cm viene de la Resolución 2115 de 2007; 5.000 µS/cm, salinidad 4,0 y pH 6,0 y 8,5 son criterios del proyecto. Las páginas públicas y los reportes en PDF y XLSX muestran este aviso; el CSV no lo incluye, para no alterar la tabla.
-- **Municipios cerca de los límites.** El municipio se asignó al principio por cercanía a la cabecera. Las 400 mediciones que estaban a 2 km o más del municipio asignado se pasaron al que indican sus coordenadas, con los límites del DANE incluidos en el repositorio. Quedan 114 que caen en un municipio vecino por menos de 2 km y 56 fuera de los contornos (costa o borde simplificado): conservan el municipio original, porque los contornos simplificados no alcanzan para decidirlas. El corte de 2 km es un criterio de esta revisión, no una norma. `python etl/verificar_municipios.py --csv diferencias.csv` produce la lista.
+- **Municipios cerca de los límites.** El municipio se asignó al principio por cercanía a la cabecera y se corrigió en dos pasos: 400 mediciones con los contornos simplificados del repositorio (migración 005) y 126 con los límites municipales del DANE de 2023 (migración 006), consultados en la copia que publica la RMBC. 55 mediciones quedan a menos de 200 m de un límite y conservan su municipio, porque las coordenadas no alcanzan para decidirlas. El corte de 200 m es un criterio de esta revisión, no una norma. El resultado de cada medición está en `etl/municipios_mgn2023.csv`.
+- **Mediciones fuera de La Guajira.** Según los límites de 2023, 51 mediciones quedan fuera del departamento, hasta 3,6 km. Conservan su municipio. Sin los registros originales no se sabe si el error está en las coordenadas.
+- **El mapa usa contornos simplificados.** Cerca de un límite, un punto puede verse dibujado sobre el municipio vecino aunque el asignado sea el correcto.
 - **Dos campañas.** Los datos cubren febrero de 2026 (época seca) y octubre de 2025 (época húmeda). No hay valores para los demás meses, y la aplicación no los estima.
 - **Fuente original.** `Mapa_PH_Guajira.csv` no está en el repositorio, así que la conversión de coordenadas y la asignación de municipios no se pueden repetir desde aquí.
 - **Épocas no comparables del todo.** Las dos campañas no midieron las mismas fuentes (1.543 mediciones en época seca y 192 en lluvias), por lo que la comparación entre épocas es orientativa. La página lo indica.

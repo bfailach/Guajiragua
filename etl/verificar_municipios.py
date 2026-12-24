@@ -6,8 +6,10 @@ guajira-municipios.geojson. No cambia ningún dato.
 El municipio se asignó al principio por cercanía a la cabecera municipal. Las
 mediciones que estaban a KM_CLARO o más del municipio asignado se pasaron al que
 indican sus coordenadas (api/migraciones/005_municipio_por_coordenadas.sql). Las
-demás diferencias siguen pendientes: los contornos están simplificados y no
-alcanzan para decidirlas.
+demás se compararon con los límites detallados del DANE de 2023: el resultado de
+cada medición está en municipios_mgn2023.csv y las 126 que cambiaron, en la
+migración 006. Las diferencias que este programa muestra ahora se deben a que los
+contornos incluidos están simplificados.
 
     python etl/verificar_municipios.py                       # resumen en consola
     python etl/verificar_municipios.py --csv diferencias.csv # además, una fila por diferencia
