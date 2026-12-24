@@ -111,6 +111,7 @@ Cada sección tiene su propia dirección, así que el botón Atrás, recargar y 
 Es la página que se abre al entrar, y se vuelve a ella con **Inicio** o con el nombre Guajiragua del menú. Está dirigida a los habitantes de La Guajira:
 
 - **Mapa satelital.** Ocupa la primera pantalla: una imagen satelital de La Guajira (Esri World Imagery) con los límites de los municipios y una etiqueta por cada uno de los 15, unida a su punto por una línea. La etiqueta muestra la parte de sus fuentes sin problemas detectados, en verde (70 % o más), naranja (45–69 %) o rojo (menos de 45 %). Las etiquetas se reparten en dos columnas a los lados del departamento para que ninguna tape a otra, ni al título, la leyenda o el resumen. Fuera del departamento la imagen se oscurece. El mapa no pasa del alto de la ventana, así que la leyenda y la atribución de las imágenes se ven sin desplazarse.
+- **Nubes.** Sobre la imagen se mueven nubes con su luz y su sombra, hacia el suroeste como los vientos alisios. Son decorativas: no representan el clima del momento. Van debajo de los límites, las etiquetas y la atribución, y son menos densas sobre el departamento. Se detienen con el mapa fuera de la pantalla, quedan quietas con "reducir movimiento" activado y no aparecen si el navegador no tiene WebGL.
 - **Resumen del municipio.** Al tocar una etiqueta, su resumen aparece en un panel a la derecha del mapa: la parte de fuentes sin problemas, una frase ("4 de cada 10 fuentes de Uribia no son aptas para beber"), el número de fuentes en cada estado y un botón para buscar las fuentes cercanas. Para cada fuente se usa su medición más reciente: 1.701 fuentes a partir de las 1.735 mediciones.
 - **Tabla de municipios.** Los 15 municipios con su número de fuentes, una barra con la distribución por estado y la parte sin problemas. Al elegir uno, la página sube al mapa con su resumen.
 - **Fuentes cerca de ti.** Con la ubicación del teléfono, lista las fuentes más cercanas, su distancia y su estado, e indica a qué distancia está la fuente sin problemas más cercana. El detalle de cada una explica en lenguaje sencillo por qué tiene ese estado, qué hacer con el agua y los valores medidos. La ubicación se usa solo en el navegador y no se envía a ningún servidor.
@@ -218,6 +219,7 @@ La fecha de cada alerta es la de la medición. No hay detección en tiempo real:
 ├── map-guajira.jsx          Mapa por municipio (Leaflet)
 ├── guajira-municipios.geojson  Contornos de los municipios de La Guajira para el mapa
 ├── guajira-contorno.png     Contorno del departamento, fondo de la sección de fuentes cercanas
+├── nubes.jsx                Nubes en movimiento sobre el mapa del inicio (WebGL)
 ├── page-inicio.jsx          Página: inicio, información para los habitantes
 ├── page-fisicoquimica.jsx   Página: información fisicoquímica
 ├── page-tendencias.jsx      Página: análisis de tendencias
@@ -326,6 +328,7 @@ pytest tests/test_datos.py
 - cada sección carga sin errores de JavaScript y sin desplazamiento horizontal;
 - el menú no se mueve al cambiar de sección, cada sección cabe en la barra y el menú no tapa el encabezado;
 - en el inicio, en siete tamaños de pantalla: las 15 etiquetas del mapa con su nombre y su línea, sin chocar entre sí ni con el título, la leyenda, la atribución de las imágenes o el resumen; la leyenda y la atribución visibles sin desplazarse; el nombre del menú, el título y la leyenda alineados;
+- las nubes del inicio: que cubran el mapa sin tapar las etiquetas, que se detengan fuera de la pantalla o con "reducir movimiento", y que sin WebGL el mapa quede igual;
 - la elección de municipio desde el mapa y desde la tabla, las fuentes cercanas con una ubicación simulada, el detalle de una fuente y la tabla de qué hacer;
 - el mapa de Información fisicoquímica, los filtros de tendencias y alertas, el acceso de administración y la búsqueda de puntos;
 - en el celular: el mapa a pantalla completa, botones a todo el ancho, el detalle de una fuente desde abajo, las alertas como tarjetas y las leyendas sin cortes.
