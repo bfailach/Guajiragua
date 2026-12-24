@@ -178,12 +178,13 @@ function bordesInternos(features) {
   return { anillos, tramos };
 }
 
-function ubicarEtiquetas(munis, pos) {
+function ubicarEtiquetas(munis, pos, anchos) {
   const { w, h, pts } = pos;
   const movil = w <= 780;
   const alto = movil ? 26 : 34, sep = movil ? 5 : 10, margen = movil ? 12 : 36;
   const nombre = n => movil && n === 'San Juan del Cesar' ? 'San Juan' : n;
-  const ancho = m => Math.round((movil ? 40 : 66) + nombre(m.name).length * (movil ? 6.1 : 7.6));
+  // El ancho medido en pantalla; el cálculo por letras solo sirve para el primer dibujo
+  const ancho = m => anchos[m.id] || Math.round((movil ? 40 : 66) + nombre(m.name).length * (movil ? 6.1 : 7.6));
   const panelIzq = movil ? w - 8 : (pos.panelIzq || w - 56 - 340) - 20;
   const base = munis.map(m => {
     const [x, y] = pts[m.id] || [0, 0];
@@ -231,6 +232,21 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
   const mapaRef = useRef(null);
   const textoRef = useRef(null);
   const [pos, setPos] = useState(null);
+  const [anchos, setAnchos] = useState({});
+
+  // Mide las etiquetas ya dibujadas: su ancho depende de la letra que cargue el navegador
+  const medir = () => {
+    const nuevos = {};
+    cajaRef.current.querySelectorAll('.hero-callout').forEach(b => { nuevos[b.dataset.muni] = Math.ceil(b.getBoundingClientRect().width); });
+    setAnchos(v => Object.keys(nuevos).every(k => v[k] === nuevos[k]) ? v : nuevos);
+  };
+  React.useLayoutEffect(() => { if (pos) medir(); }, [pos]);
+  useEffect(() => {
+    if (!document.fonts) return;
+    const alCargar = () => { if (cajaRef.current) medir(); };
+    document.fonts.addEventListener('loadingdone', alCargar);
+    return () => document.fonts.removeEventListener('loadingdone', alCargar);
+  }, []);
 
   useEffect(() => {
     const caja = cajaRef.current;
@@ -281,7 +297,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
     return () => { vivo = false; ro.disconnect(); if (map) map.remove(); };
   }, []);
 
-  const etiquetas = pos ? ubicarEtiquetas(munis, pos) : [];
+  const etiquetas = pos ? ubicarEtiquetas(munis, pos, anchos) : [];
 
   return (
     <section className="ini-hero" ref={cajaRef} aria-label="Mapa de La Guajira con el estado del agua por municipio">
@@ -309,7 +325,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
           <span key={'p' + e.id} className="hero-punto" style={{ left: e.x, top: e.y, background: INI_COLOR[iniNivel(e.pct)] }} />
         ))}
         {etiquetas.map(e => (
-          <button key={e.id} type="button" className={'hero-callout ' + e.lado + (sel === e.id ? ' sel' : '')}
+          <button key={e.id} data-muni={e.id} type="button" className={'hero-callout ' + e.lado + (sel === e.id ? ' sel' : '')}
                   style={{ left: e.lx, top: e.ly }} aria-pressed={sel === e.id} onClick={() => onSel(e.id)}
                   aria-label={`${e.name}: ${e.pct} % de ${e.n} fuentes sin problemas detectados`}>
             <span className="sw" style={{ background: INI_COLOR[iniNivel(e.pct)] }} />
