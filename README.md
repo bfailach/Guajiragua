@@ -402,6 +402,7 @@ def crear_medicion(...):
 
 ## Limitaciones conocidas
 
+- **Son datos recopilados, no un concepto técnico.** La aplicación reúne mediciones y las clasifica con reglas fijas. No certifica que el agua se pueda beber. Un especialista en calidad del agua debe revisar la unidad de la salinidad y los límites de la clasificación. De ellos, el de conductividad de 1.000 µS/cm viene de la Resolución 2115 de 2007; 5.000 µS/cm, salinidad 4,0 y pH 6,0 y 8,5 son criterios del proyecto. Las páginas públicas y los reportes en PDF y XLSX muestran este aviso; el CSV no lo incluye, para no alterar la tabla.
 - **Municipios cerca de los límites.** El municipio se asignó al principio por cercanía a la cabecera. Las 400 mediciones que estaban a 2 km o más del municipio asignado se pasaron al que indican sus coordenadas, con los límites del DANE incluidos en el repositorio. Quedan 114 que caen en un municipio vecino por menos de 2 km y 56 fuera de los contornos (costa o borde simplificado): conservan el municipio original, porque los contornos simplificados no alcanzan para decidirlas. El corte de 2 km es un criterio de esta revisión, no una norma. `python etl/verificar_municipios.py --csv diferencias.csv` produce la lista.
 - **Dos campañas.** Los datos cubren febrero de 2026 (época seca) y octubre de 2025 (época húmeda). No hay valores para los demás meses, y la aplicación no los estima.
 - **Fuente original.** `Mapa_PH_Guajira.csv` no está en el repositorio, así que la conversión de coordenadas y la asignación de municipios no se pueden repetir desde aquí.

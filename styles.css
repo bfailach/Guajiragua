@@ -1257,3 +1257,11 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; bac
    píxel y entre ellos se veían rendijas del fondo (líneas finas en el mar).
    Este modo de mezcla las tapa en Chrome; es la misma corrección de Leaflet 2. */
 .leaflet-container img.leaflet-tile { mix-blend-mode: plus-lighter; }
+
+/* Aviso: los datos son recopilados y los límites necesitan revisión */
+.aviso-datos {
+  border: 1px solid #111111; border-left-width: 4px; background: #ffffff; color: var(--text);
+  padding: 12px 16px; margin: 0 0 16px; font-size: 14px; line-height: 1.5;
+}
+.ini-main > .aviso-datos { margin: 0; max-width: 760px; font-size: 15px; }
+.aviso-datos b { font-weight: 600; }

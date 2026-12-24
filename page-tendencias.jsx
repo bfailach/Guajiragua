@@ -184,6 +184,8 @@ function PageTendencias() {
         </>}
       />
 
+      <AvisoDatos />
+
       {/* Filter bar */}
       <div className="card card-pad tend-filtros" style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:16, gap:16, flexWrap:'wrap'}}>
         <div className="flex center" style={{gap:18}}>

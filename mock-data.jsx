@@ -55,6 +55,12 @@ function motivosEstado({ ph, cond, sal }) {
   return m;
 }
 
+// Aviso que acompaña las cifras en las páginas y en los reportes
+const AVISO_DATOS = {
+  titulo: 'Son datos recopilados, no un concepto técnico',
+  texto: 'Guajiragua reúne mediciones y las clasifica con reglas fijas. No certifica que el agua se pueda beber. Un especialista en calidad del agua debe revisar la unidad de la salinidad y los límites de la clasificación.',
+};
+
 // ── Formato de valores (colombiano: miles con punto, decimales con coma) ────
 // fmtNum(v)    → hasta 3 decimales          fmtNum(v, 2) → exactamente 2 decimales
 // fmtMiles(v)  → entero con separador de miles
@@ -250,7 +256,7 @@ const ACTORS = [
     ALERTS, ACTORS, distByEstado, TIPOS, USOS, METODOS,
     buildSeries, resumirPuntos, agruparPorMunicipio,
     SECA_IDX, HUM_IDX,
-    UMBRALES, clasificarEstado, motivosEstado, fmtNum, fmtMiles,
+    AVISO_DATOS, UMBRALES, clasificarEstado, motivosEstado, fmtNum, fmtMiles,
     ULTIMA_POR_FUENTE, fechaCorta,
   };
 }
