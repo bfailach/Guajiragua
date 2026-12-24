@@ -1,11 +1,13 @@
 """
 verificar_municipios.py — Compara el municipio asignado a cada medición con el
 municipio que contiene sus coordenadas, según los límites DANE incluidos en
-guajira-municipios.geojson.
+guajira-municipios.geojson. No cambia ningún dato.
 
-El municipio se asignó por cercanía a la cabecera municipal, que no coincide con
-el límite real en una parte de los puntos. Este script mide esa diferencia y la
-deja en un CSV para revisarla con la fuente original. No cambia ningún dato.
+El municipio se asignó al principio por cercanía a la cabecera municipal. Las
+mediciones que estaban a KM_CLARO o más del municipio asignado se pasaron al que
+indican sus coordenadas (api/migraciones/005_municipio_por_coordenadas.sql). Las
+demás diferencias siguen pendientes: los contornos están simplificados y no
+alcanzan para decidirlas.
 
     python etl/verificar_municipios.py                       # resumen en consola
     python etl/verificar_municipios.py --csv diferencias.csv # además, una fila por diferencia
@@ -13,6 +15,7 @@ deja en un CSV para revisarla con la fuente original. No cambia ningún dato.
 
 import csv
 import json
+import math
 import os
 import re
 import sys
@@ -20,6 +23,9 @@ import unicodedata
 from collections import Counter
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+
+# Criterio de la revisión de diciembre de 2026, no una norma
+KM_CLARO = 2.0
 
 
 def normalizar(texto):
@@ -45,6 +51,23 @@ def municipio_en(lat, lon, contornos):
             if _en_anillo(lon, lat, exterior) and not any(_en_anillo(lon, lat, h) for h in huecos):
                 return nombre
     return None
+
+
+def km_al_municipio(lat, lon, nombre, contornos):
+    """Distancia del punto al contorno del municipio, en km (0 si está adentro)."""
+    poligonos = next(ps for n, ps in contornos if normalizar(n) == normalizar(nombre))
+    if municipio_en(lat, lon, [(nombre, poligonos)]):
+        return 0.0
+    kx, ky = 111.32 * math.cos(math.radians(lat)), 110.6
+    minimo = math.inf
+    for exterior, *_ in poligonos:
+        plano = [((x - lon) * kx, (y - lat) * ky) for x, y, *_ in exterior]
+        for (x1, y1), (x2, y2) in zip(plano, plano[1:]):
+            dx, dy = x2 - x1, y2 - y1
+            largo = dx * dx + dy * dy
+            t = max(0.0, min(1.0, -(x1 * dx + y1 * dy) / largo)) if largo else 0.0
+            minimo = min(minimo, math.hypot(x1 + t * dx, y1 + t * dy))
+    return minimo
 
 
 def cargar():
@@ -84,8 +107,9 @@ def main():
         destino = sys.argv[sys.argv.index("--csv") + 1]
         with open(destino, "w", newline="", encoding="utf-8-sig") as f:
             w = csv.writer(f, delimiter=";")
-            w.writerow(["id", "lat", "lon", "municipio_asignado", "municipio_segun_limite"])
-            w.writerows([p["id"], p["lat"], p["lon"], p["muniName"], (r or "fuera de los contornos").title()] for p, r in dif)
+            w.writerow(["id", "lat", "lon", "municipio_asignado", "municipio_segun_limite", "km_al_asignado"])
+            w.writerows([p["id"], p["lat"], p["lon"], p["muniName"], (r or "fuera de los contornos").title(),
+                         f"{km_al_municipio(p['lat'], p['lon'], p['muniName'], contornos):.1f}"] for p, r in dif)
         print(f"\nDetalle en {destino}")
 
 

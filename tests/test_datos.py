@@ -9,6 +9,7 @@ el frontend necesita Node.js; sin él se omite.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -252,7 +253,7 @@ def test_el_inicio_de_sesion_se_bloquea_tras_cinco_fallos(api):
 # ── Datos incluidos ───────────────────────────────────────────────────────────
 def test_la_copia_incluida_corresponde_a_lo_documentado():
     assert len(PUNTOS) == 1735 == len({p["id"] for p in PUNTOS})
-    assert len({p["muni"] for p in PUNTOS}) == 11
+    assert len({p["muni"] for p in PUNTOS}) == 15
     assert sum(p["temporada"] == "Seca" for p in PUNTOS) == 1543
     assert all(0 < p["ph"] < 14 and p["cond"] > 0 for p in PUNTOS)
     for variable, ausentes in (("sal", 65), ("std", 64), ("temp", 27), ("prof", 703)):
@@ -260,7 +261,26 @@ def test_la_copia_incluida_corresponde_a_lo_documentado():
 
 
 def test_municipio_asignado_frente_al_limite_dane():
-    """Deja medido un problema conocido (README, Limitaciones). Si se corrige la asignación, este número debe bajar."""
+    """Quedan sin decidir las que están cerca de un límite (README, Limitaciones)."""
     dif = verificar_municipios.comparar(PUNTOS, CONTORNOS)
-    assert sum(1 for _, r in dif if r) == 514
+    assert sum(1 for _, r in dif if r) == 114
+    assert all(verificar_municipios.km_al_municipio(p["lat"], p["lon"], p["muniName"], CONTORNOS) < verificar_municipios.KM_CLARO for p, r in dif if r)
     assert sum(1 for _, r in dif if r is None) == 56
+
+
+def test_la_migracion_005_corresponde_a_la_copia_incluida():
+    def filas(archivo):
+        with open(os.path.join(RAIZ, "api", "migraciones", archivo), encoding="utf-8") as f:
+            return re.findall(r"\('(GJ-\d{5})','(\w{3})','(\w{3})'\)", f.read())
+    cambios = filas("005_municipio_por_coordenadas.sql")
+    asignado = {p["id"]: p["muni"] for p in PUNTOS}
+    assert len(cambios) == len({c[0] for c in cambios}) == 400
+    assert all(asignado[i] == nuevo != anterior for i, anterior, nuevo in cambios)
+    assert filas("005_municipio_por_coordenadas_deshacer.sql") == [(i, n, a) for i, a, n in cambios]
+
+
+def test_los_municipios_son_los_mismos_en_la_app_y_la_api():
+    ids = {m["id"]: m["name"] for m in js("GJ.MUNICIPIOS")}
+    assert ids == {p["muni"]: p["muniName"] for p in PUNTOS}
+    with open(os.path.join(RAIZ, "api", "routers", "puntos.py"), encoding="utf-8") as f:
+        assert set(re.findall(r'"(\w{3})"', re.search(r"MUNICIPIOS = Literal\[(.*?)\]", f.read(), re.S).group(1))) == set(ids)
