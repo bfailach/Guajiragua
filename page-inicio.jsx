@@ -253,7 +253,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
 
   useEffect(() => {
     const caja = cajaRef.current;
-    let map = null, vivo = true;
+    let map = null, vivo = true, nubes = null, lienzo = null;
     const esMovil = () => caja.clientWidth <= 780;
     // Sin Leaflet (sin conexión), las etiquetas se ubican con una proyección simple
     const lineal = (m, w, h) => ({ x: (m.lon + 74.3) / 3.8 * w, y: (12.95 - m.lat) / 2.8 * h });
@@ -266,6 +266,17 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
       const leyenda = document.querySelector('.hero-leyenda');
       setPos({ w, h, pts, textoAbajo: t ? t.offsetTop + t.offsetHeight : 0, textoDerecha: t ? t.offsetLeft + t.offsetWidth : 0, panelIzq: panel ? panel.offsetLeft : 0, leyendaArriba: leyenda ? leyenda.offsetTop : 0 });
     };
+    // El lienzo de las nubes cubre siempre la parte visible del mapa
+    const ajustarNubes = () => {
+      if (!nubes) return;
+      L.DomUtil.setPosition(lienzo, map.containerPointToLayerPoint([0, 0]));
+      nubes.ajustar();
+    };
+    const medidasNubes = () => {
+      const [[sur, oeste], [norte, este]] = INI_LIMITES;
+      const a = map.latLngToContainerPoint([norte, oeste]), b = map.latLngToContainerPoint([sur, este]);
+      return { w: caja.clientWidth, h: caja.clientHeight, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, grado: (b.y - a.y) / (norte - sur) };
+    };
     const encuadrar = () => {
       if (!map) return;
       const w = caja.clientWidth, h = caja.clientHeight;
@@ -274,6 +285,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
         : { paddingTopLeft: [Math.round(w * 0.20), Math.round(h * 0.16)], paddingBottomRight: [Math.round(w * 0.06) + 380, Math.round(h * 0.08)] };
       map.invalidateSize(false);
       map.fitBounds(INI_LIMITES, { ...margen, animate: false });
+      ajustarNubes();
     };
     if (window.L) {
       map = L.map(mapaRef.current, {
@@ -283,6 +295,15 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
       map.attributionControl.setPrefix(false);
       L.tileLayer(INI_ESRI, { attribution: 'Imágenes: Esri, Maxar, Earthstar Geographics · límites municipales DANE 2018', maxZoom: 18 }).addTo(map);
       encuadrar();
+      // Entre la imagen (200) y los límites municipales (400)
+      const capa = map.createPane('nubes');
+      capa.style.zIndex = 300;
+      capa.style.pointerEvents = 'none';
+      lienzo = document.createElement('canvas');
+      lienzo.className = 'hero-nubes';
+      capa.appendChild(lienzo);
+      nubes = crearNubes(lienzo, medidasNubes);
+      if (nubes) ajustarNubes(); else lienzo.remove();
       map.on('zoomend moveend', proyectar);
       fetchFirst(GEOJSON_URLS).then(r => {
         if (!vivo || !r) return;
@@ -298,7 +319,7 @@ function HeroMapa({ munis, sel, onSel, total, ultima }) {
     proyectar();
     const ro = new ResizeObserver(() => { encuadrar(); proyectar(); });
     ro.observe(caja);
-    return () => { vivo = false; ro.disconnect(); if (map) map.remove(); };
+    return () => { vivo = false; ro.disconnect(); if (nubes) nubes.destruir(); if (map) map.remove(); };
   }, []);
 
   const etiquetas = pos ? ubicarEtiquetas(munis, pos, anchos) : [];
