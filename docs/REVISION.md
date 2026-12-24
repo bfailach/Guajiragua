@@ -55,7 +55,7 @@ No se probó: la base real de Supabase, los sitios publicados en Render y Netlif
 
 1. Ejecutar `api/migraciones/004_umbral_conductividad.sql` en Supabase.
 2. Publicar la API y después el frontend. La interfaz calcula el estado con la regla nueva aunque la base no se haya actualizado.
-3. Repetir las capturas `00-inicio.jpg` y `01-fisicoquimica.jpg`: muestran cifras de la regla anterior y no se pudieron rehacer sin las imágenes satelitales.
+3. Repetir las capturas `00-inicio.jpg` y `01-fisicoquimica.jpg`. Hecho el 24 de diciembre de 2026, con los datos y los 15 municipios del sitio publicado.
 
 **Límite de intentos de inicio de sesión.** Uvicorn acepta la IP que declare la cabecera `X-Forwarded-For` (`--forwarded-allow-ips "*"`). Quien la falsifique evita el límite de 5 intentos por IP, pero no el de 20 en total. Como ese límite es compartido, también puede bloquear el acceso del administrador durante 15 minutos.
 
