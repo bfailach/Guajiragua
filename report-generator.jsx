@@ -97,6 +97,7 @@ function buildPDFHtml({ pts, sample, muniStats, resumen, indicadores, selectedVa
   .kpi .nota{font-size:8pt;color:#6b6b6b;margin-top:2px}
   .kpi .lbl{font-size:8pt;text-transform:uppercase;letter-spacing:.1em;color:#6b6b6b;margin-top:4px;font-family:monospace}
   .note{font-size:8.5pt;color:#6b6b6b;font-family:monospace;margin-top:10px;padding:8px 10px;border-left:2px solid #e0e0e0}
+  .aviso{font-size:9.5pt;line-height:1.5;margin-top:12px;padding:10px 12px;border:1px solid #111;border-left-width:4px}
   .footer{text-align:center;font-size:8pt;color:#6b6b6b;padding:14px 32px;border-top:1px solid #e5e5e5;font-family:monospace;letter-spacing:.04em}
   @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.cover{page-break-after:always}}
 </style>
@@ -123,6 +124,7 @@ function buildPDFHtml({ pts, sample, muniStats, resumen, indicadores, selectedVa
     return `<div class="kpi"><div class="val">${valor == null ? '—' : GJ.fmtNum(valor)}</div><div class="lbl">${escHtml(n)}</div><div class="nota">${escHtml(nota)}</div></div>`;
   }).join('')}</div>
   <p class="note">«Sin problemas detectados» indica que la conductividad no pasa de 1.000 µS/cm (Resolución 2115 de 2007) y que el pH está entre 6,5 y 8,5. No significa que el agua sea potable: no se midieron bacterias, nitratos ni metales. Los umbrales críticos (5.000 µS/cm, salinidad 4,0 y pH 6,0–9,0) son criterios del proyecto.</p>
+  <p class="aviso"><b>${GJ.AVISO_DATOS.titulo}.</b> ${GJ.AVISO_DATOS.texto}</p>
 </section>
 
 <section>
@@ -168,7 +170,7 @@ function ReportGenerator() {
   const FORMATOS    = [
     { id:'pdf',  name:'PDF',  desc:'Indicadores, resumen y hasta 150 mediciones' },
     { id:'csv',  name:'CSV',  desc:'Todas las mediciones · UTF-8 · separador ;' },
-    { id:'xlsx', name:'XLSX', desc:'Tres hojas: datos, municipios e indicadores' },
+    { id:'xlsx', name:'XLSX', desc:'Cuatro hojas: datos, municipios, indicadores y aviso' },
   ];
   const VARIABLES   = ['pH','Conductividad','Salinidad','Temperatura','STD','Profundidad'];
   const KPIS_ALL    = Object.keys(INDICADORES);
@@ -298,6 +300,7 @@ function ReportGenerator() {
           X.utils.book_append_sheet(wb, X.utils.json_to_sheet(dataSheet),  'Datos');
           X.utils.book_append_sheet(wb, X.utils.json_to_sheet(muniSheet),  'Resumen municipios');
           X.utils.book_append_sheet(wb, X.utils.json_to_sheet(kpiSheet),   'Indicadores');
+          X.utils.book_append_sheet(wb, X.utils.json_to_sheet([{ Aviso: GJ.AVISO_DATOS.titulo + '. ' + GJ.AVISO_DATOS.texto }]), 'Aviso');
           X.writeFile(wb, `GJ_${capturedTipo}_${capturedPeriodo.replace(/\s+/g,'_')}.xlsx`);
 
         } else {
@@ -609,7 +612,7 @@ function ReportGenerator() {
             <div className="mono" style={{fontSize:10, color:'var(--text-3)', marginTop:12, lineHeight:1.6, letterSpacing:'0.04em'}}>
               {formato === 'pdf'  && '↳ Se abre vista de impresión en nueva pestaña — Ctrl+P / ⌘P para guardar como PDF.'}
               {formato === 'csv'  && '↳ CSV con separador ; y BOM UTF-8 — compatible Excel/LibreOffice.'}
-              {formato === 'xlsx' && '↳ Tres hojas: Datos · Resumen municipios · Indicadores.'}
+              {formato === 'xlsx' && '↳ Cuatro hojas: Datos · Resumen municipios · Indicadores · Aviso.'}
             </div>
           </div>
         </div>

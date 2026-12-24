@@ -489,6 +489,8 @@ function PageInicio() {
       </div>
 
       <div className="ini-main">
+        <AvisoDatos> Mientras tanto, no bebas de una fuente marcada como no apta.</AvisoDatos>
+
         <section aria-labelledby="h-mun">
           <div className="ini-sec-head">
             <div>
