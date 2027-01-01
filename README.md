@@ -433,7 +433,7 @@ Los cambios en las reglas de clasificación (`api/calidad.py` y `mock-data.jsx`)
 
 ## Marca
 
-El logotipo es el nombre, sin símbolo, en Inter Display Bold con espaciado cerrado. Para tamaños pequeños, como el ícono del sitio, se usa la "g" sobre fondo negro.
+El logotipo es el nombre, sin símbolo, en Inter Display Bold con espaciado cerrado. Para tamaños pequeños, como el ícono del sitio, se usa una G mayúscula blanca sobre fondo negro, con la mitad inferior llena como el nivel del agua en un pozo.
 
 La aplicación usa Inter para el texto, Inter Tight para los títulos y JetBrains Mono para cifras, códigos y etiquetas. La interfaz es en blanco y negro; el color queda solo para los tres estados del agua: verde (sin problemas detectados), naranja (usar con cuidado) y rojo (no apta para beber). Las épocas se distinguen en negro (seca) y gris (lluvias), para no confundirlas con los estados.
 
